@@ -1,0 +1,24 @@
+{
+  "entry": [
+    "scripts/run-migration.mjs"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "!src/app/my_components/specific/image_bodies/flash_fiction_object.ts",
+    "!src/app/(pages)/marathi-short-stories/content.ts",
+    "scripts/**/*.{js,mjs}"
+  ],
+  "ignore": [
+    "src/app/my_components/specific/image_bodies/flash_fiction_object.ts",
+    "src/app/(pages)/marathi-short-stories/content.ts"
+  ],
+  "ignoreDependencies": ["eslint", "eslint-config-next", "@eslint/eslintrc"],
+  "rules": {
+    "files": "error",
+    "dependencies": "warn",
+    "exports": "warn",
+    "types": "off",
+    "enumMembers": "off",
+    "namespaceMembers": "off"
+  }
+}

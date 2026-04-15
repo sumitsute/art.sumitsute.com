@@ -1,0 +1,205 @@
+[33m[*][39m Unresolved configuration
+{
+  cacheLocation: [32m'C:/Users/Sute/Documents/jaybhim_affirma/node_modules/.cache/knip'[39m,
+  catalog: {
+    filePath: [32m'C:/Users/Sute/Documents/jaybhim_affirma/package.json'[39m,
+    catalog: {},
+    catalogs: {}
+  },
+  config: [90mundefined[39m,
+  configFilePath: [32m'C:/Users/Sute/Documents/jaybhim_affirma/knip.json'[39m,
+  cwd: [32m'C:/Users/Sute/Documents/jaybhim_affirma'[39m,
+  dependencies: [33mfalse[39m,
+  experimentalTags: [ [], [] ],
+  exports: [33mfalse[39m,
+  files: [33mtrue[39m,
+  fixTypes: [],
+  gitignore: [33mtrue[39m,
+  includedIssueTypes: {
+    files: [33mtrue[39m,
+    dependencies: [33mfalse[39m,
+    devDependencies: [33mfalse[39m,
+    optionalPeerDependencies: [33mfalse[39m,
+    unlisted: [33mfalse[39m,
+    binaries: [33mfalse[39m,
+    unresolved: [33mfalse[39m,
+    exports: [33mfalse[39m,
+    nsExports: [33mfalse[39m,
+    types: [33mfalse[39m,
+    nsTypes: [33mfalse[39m,
+    enumMembers: [33mfalse[39m,
+    namespaceMembers: [33mfalse[39m,
+    duplicates: [33mfalse[39m,
+    catalog: [33mfalse[39m
+  },
+  isCache: [33mfalse[39m,
+  isDebug: [33mtrue[39m,
+  isDisableConfigHints: [33mfalse[39m,
+  isFix: [33mfalse[39m,
+  isFixCatalog: [33mtrue[39m,
+  isFixDependencies: [33mtrue[39m,
+  isFixFiles: [90mundefined[39m,
+  isFixUnusedExports: [33mtrue[39m,
+  isFixUnusedTypes: [33mtrue[39m,
+  isFormat: [33mfalse[39m,
+  isIncludeEntryExports: [33mfalse[39m,
+  isProduction: [33mfalse[39m,
+  isReportDependencies: [33mfalse[39m,
+  isReportExports: [33mfalse[39m,
+  isReportFiles: [33mtrue[39m,
+  isReportTypes: [33mfalse[39m,
+  isReportValues: [33mfalse[39m,
+  isSession: [33mfalse[39m,
+  isShowProgress: [33mfalse[39m,
+  isStrict: [33mfalse[39m,
+  isTrace: [33mfalse[39m,
+  isTreatConfigHintsAsErrors: [33mfalse[39m,
+  isUseTscFiles: [90mundefined[39m,
+  isWatch: [33mfalse[39m,
+  maxShowIssues: [90mundefined[39m,
+  parsedConfig: {
+    rules: {
+      files: [32m'error'[39m,
+      dependencies: [32m'warn'[39m,
+      exports: [32m'warn'[39m,
+      types: [32m'off'[39m,
+      enumMembers: [32m'off'[39m,
+      namespaceMembers: [32m'off'[39m
+    },
+    entry: [
+      [32m'src/app/layout.tsx'[39m,
+      [32m'src/app/page.tsx'[39m,
+      [32m'src/app/not-found.tsx'[39m,
+      [32m'scripts/run-migration.mjs'[39m
+    ],
+    project: [ [32m'src/**/*.{ts,tsx}'[39m, [32m'scripts/**/*.{js,mjs}'[39m ],
+    ignore: [
+      [32m'src/app/my_components/specific/image_bodies/flash_fiction_object.ts'[39m,
+      [32m'src/app/(pages)/marathi-short-stories/content.ts'[39m,
+      [32m'.next/**'[39m
+    ],
+    ignoreDependencies: [],
+    syncCompilers: {},
+    asyncCompilers: {}
+  },
+  rules: {
+    files: [32m'error'[39m,
+    dependencies: [32m'off'[39m,
+    devDependencies: [32m'off'[39m,
+    optionalPeerDependencies: [32m'off'[39m,
+    unlisted: [32m'off'[39m,
+    binaries: [32m'off'[39m,
+    unresolved: [32m'off'[39m,
+    exports: [32m'off'[39m,
+    nsExports: [32m'off'[39m,
+    types: [32m'off'[39m,
+    nsTypes: [32m'off'[39m,
+    enumMembers: [32m'off'[39m,
+    namespaceMembers: [32m'off'[39m,
+    duplicates: [32m'off'[39m,
+    catalog: [32m'off'[39m
+  },
+  tags: [ [], [] ],
+  traceDependency: [90mundefined[39m,
+  traceExport: [90mundefined[39m,
+  traceFile: [90mundefined[39m,
+  tsConfigFile: [90mundefined[39m,
+  workspace: [90mundefined[39m,
+  workspaces: []
+}
+[33m[*][39m Included issue types
+{
+  files: [33mtrue[39m,
+  dependencies: [33mfalse[39m,
+  devDependencies: [33mfalse[39m,
+  optionalPeerDependencies: [33mfalse[39m,
+  unlisted: [33mfalse[39m,
+  binaries: [33mfalse[39m,
+  unresolved: [33mfalse[39m,
+  exports: [33mfalse[39m,
+  nsExports: [33mfalse[39m,
+  types: [33mfalse[39m,
+  nsTypes: [33mfalse[39m,
+  enumMembers: [33mfalse[39m,
+  namespaceMembers: [33mfalse[39m,
+  duplicates: [33mfalse[39m,
+  catalog: [33mfalse[39m
+}
+[33m[*][39m Parsed gitignore files
+{
+  gitignoreFiles: [ [32m'.git/info/exclude'[39m, [32m'.gitignore'[39m, [32m'.kilo/.gitignore'[39m ]
+}
+[33m[*][39m Included workspaces
+[ [32m'jaybhim_affirma'[39m ]
+[33m[*][39m Included workspace configs
+[
+  {
+    pkgName: [32m'jaybhim_affirma'[39m,
+    name: [32m'.'[39m,
+    config: {
+      entry: [
+        [32m'src/app/layout.tsx'[39m,
+        [32m'src/app/page.tsx'[39m,
+        [32m'src/app/not-found.tsx'[39m,
+        [32m'scripts/run-migration.mjs'[39m
+      ],
+      project: [ [32m'src/**/*.{ts,tsx}'[39m, [32m'scripts/**/*.{js,mjs}'[39m ],
+      paths: {},
+      ignore: [
+        [32m'src/app/my_components/specific/image_bodies/flash_fiction_object.ts'[39m,
+        [32m'src/app/(pages)/marathi-short-stories/content.ts'[39m,
+        [32m'.next/**'[39m
+      ],
+      ignoreFiles: [],
+      isIncludeEntryExports: [33mfalse[39m
+    },
+    ancestors: []
+  }
+]
+[33m[.][39m Finding paths
+{
+  patterns: [ [32m'.travis.yml'[39m ],
+  cwd: [32m'C:/Users/Sute/Documents/jaybhim_affirma'[39m,
+  gitignore: [33mtrue[39m,
+  absolute: [33mtrue[39m,
+  dot: [33mtrue[39m,
+  ignore: [ [32m'**/node_modules/**'[39m, [32m'.yarn'[39m, [32m'.git'[39m ],
+  paths: []
+}
+[33m[.][39m Definition paths (3)
+[
+  [32m'C:/Users/Sute/Documents/jaybhim_affirma/.next/types/cache-life.d.ts'[39m,
+  [32m'C:/Users/Sute/Documents/jaybhim_affirma/.next/types/routes.d.ts'[39m,
+  [32m'C:/Users/Sute/Documents/jaybhim_affirma/next-env.d.ts'[39m
+]
+[33m[.][39m Source mapping (package.json) (0)
+[]
+[33m[.][39m Enabled plugins
+[
+  [32m'ESLint'[39m,
+  [32m'Next.js'[39m,
+  [32m'Node.js'[39m,
+  [32m'PostCSS'[39m,
+  [32m'Tailwind'[39m,
+  [32m'TypeScript'[39m,
+  [32m'Vercel OG'[39m
+]
+[33m[.][39m Finding config file
+{
+  patterns: [
+    [32m'package.json'[39m,
+    [32m'.eslintrc.{yml,yaml}'[39m,
+    [32m'.eslintrc.{js,json,cjs}'[39m,
+    [32m'.eslintrc'[39m,
+    [32m'eslint.config.{js,cjs,mjs,ts,cts,mts}'[39m
+  ],
+  cwd: [32m'C:/Users/Sute/Documents/jaybhim_affirma'[39m,
+  gitignore: [33mfalse[39m,
+  absolute: [33mtrue[39m,
+  dot: [33mtrue[39m,
+  ignore: [ [32m'**/node_modules/**'[39m, [32m'.yarn'[39m, [32m'.git'[39m ],
+  paths: [
+    [32m'C:/Users/Sute/Documents/jaybhim_affirma/package.json'[39m,
+    [32m'C:/Users/Sute/Documents/jaybhim_affirma/eslint.config.mjs'[39m
+  ]
+}
