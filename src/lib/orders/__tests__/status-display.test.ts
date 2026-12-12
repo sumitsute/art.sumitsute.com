@@ -1,49 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { deriveDisplayStatus } from "../status-display";
+import { ORDER_STATUSES } from "../order-status";
 
 describe("deriveDisplayStatus", () => {
-  it("returns Cancelled for cancelled order regardless of fulfillment", () => {
-    const result = deriveDisplayStatus("cancelled", null);
-    expect(result.label).toBe("Cancelled");
-    expect(result.color).toBe("gray");
+  it("has a display for every status", () => {
+    for (const status of ORDER_STATUSES) {
+      expect(deriveDisplayStatus(status).label, status).toBeTruthy();
+    }
   });
 
-  it("returns Cancelled for cancelled order even if shipped", () => {
-    const result = deriveDisplayStatus("cancelled", "shipped");
-    expect(result.label).toBe("Cancelled");
+  it("gives every status its own label", () => {
+    const labels = ORDER_STATUSES.map((s) => deriveDisplayStatus(s).label);
+    expect(new Set(labels).size).toBe(ORDER_STATUSES.length);
   });
 
-  it("returns Delivered when fulfillment is delivered", () => {
-    const result = deriveDisplayStatus("paid", "delivered");
-    expect(result.label).toBe("Delivered");
-    expect(result.color).toBe("green");
+  it("dims only orders that ended without a print on the way", () => {
+    const muted = ORDER_STATUSES.filter((s) => deriveDisplayStatus(s).muted);
+    expect(muted).toEqual(["cancelled", "expired", "refunded"]);
   });
 
-  it("returns Shipped when fulfillment is shipped (status=paid)", () => {
-    const result = deriveDisplayStatus("paid", "shipped");
-    expect(result.label).toBe("Shipped");
-    expect(result.color).toBe("blue");
-  });
-
-  it("returns Shipped when fulfillment is shipped (status=pending)", () => {
-    const result = deriveDisplayStatus("pending", "shipped");
-    expect(result.label).toBe("Shipped");
-  });
-
-  it("returns Paid for paid order with no fulfillment", () => {
-    const result = deriveDisplayStatus("paid", null);
-    expect(result.label).toBe("Paid");
-    expect(result.color).toBe("green");
-  });
-
-  it("returns Pending for pending order with no fulfillment", () => {
-    const result = deriveDisplayStatus("pending", null);
-    expect(result.label).toBe("Pending");
-    expect(result.color).toBe("yellow");
-  });
-
-  it("returns Pending for pending with null fulfillment", () => {
-    const result = deriveDisplayStatus("pending", null);
-    expect(result.label).toBe("Pending");
+  it.each([
+    ["pending", "Payment not completed", "yellow"],
+    ["paid", "Payment Confirmed", "green"],
+    ["printing", "Printing", "green"],
+    ["shipped", "Shipped", "blue"],
+    ["delivered", "Delivered", "green"],
+    ["cancelled", "Order Cancelled", "gray"],
+    ["expired", "Order Expired", "gray"],
+    ["refunding", "Refund in progress", "blue"],
+    ["refunded", "Refunded", "gray"],
+  ] as const)("%s shows %s in %s", (status, label, color) => {
+    const result = deriveDisplayStatus(status);
+    expect(result.label).toBe(label);
+    expect(result.color).toBe(color);
   });
 });

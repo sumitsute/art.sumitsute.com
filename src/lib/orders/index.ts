@@ -7,7 +7,6 @@ export type {
   PaymentVerificationPayload,
   ValidationResult,
   OrderEventRow,
-  FulfillmentStatus,
   CancellationRules,
   InsertEventInput,
 } from "./types";
@@ -40,5 +39,12 @@ export { getPaymentGateway, resetPaymentGateway } from "./payment-gateway";
 export type { PaymentGateway, CreateOrderResult, RazorpayConfig } from "./payment-gateway";
 
 export { canCancelOrder } from "./cancel-rules";
+export {
+  ORDER_STATUSES,
+  ORDER_TRANSITIONS,
+  canTransition,
+  isOrderStatus,
+} from "./order-status";
+export type { OrderStatus } from "./order-status";
 export { deriveDisplayStatus } from "./status-display";
 export type { StatusDisplay } from "./status-display";

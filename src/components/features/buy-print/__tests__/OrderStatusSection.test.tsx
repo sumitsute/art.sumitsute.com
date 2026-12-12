@@ -13,7 +13,6 @@ const order = {
   print_size: "12x18 inches",
   paid_at: "2026-06-01T12:00:00Z",
   created_at: "2026-06-01T11:00:00Z",
-  fulfillment_status: null,
   tracking_number: null,
 } as unknown as OrderRow;
 

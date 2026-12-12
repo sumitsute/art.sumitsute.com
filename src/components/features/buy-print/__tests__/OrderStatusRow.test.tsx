@@ -24,7 +24,6 @@ const paidOrder = {
   shipping_state: "Maharashtra",
   status: "paid" as const,
   paid_at: "2026-06-01T12:00:00Z",
-  fulfillment_status: null,
   tracking_company: null,
   tracking_url: null,
   tracking_number: null,
@@ -161,6 +160,29 @@ describe("OrderStatusRow", () => {
     render(<OrderStatusRow order={cancelledOrder} />);
     expect(screen.getByText("Order Cancelled")).toBeInTheDocument();
     expect(screen.getByText(cancelledFormattedDate, { exact: false })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["printing", "Printing"],
+    ["shipped", "Shipped"],
+    ["delivered", "Delivered"],
+    ["refunding", "Refund in progress"],
+    ["refunded", "Refunded"],
+  ] as const)("shows %s orders as '%s' with the paid date and no cancel", (status, label) => {
+    render(<OrderStatusRow order={{ ...paidOrder, status }} onCancel={vi.fn()} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByText("Payment not completed")).not.toBeInTheDocument();
+    expect(screen.getByText(formattedDate, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel Order" })).not.toBeInTheDocument();
+  });
+
+  it("shows an expired order muted, without countdown or cancel", () => {
+    const expiredOrder = { ...pendingOrder, status: "expired" as const, created_at: new Date().toISOString() };
+    const { container } = render(<OrderStatusRow order={expiredOrder} onCancel={vi.fn()} />);
+    expect(screen.getByText("Order Expired")).toBeInTheDocument();
+    expect(container.querySelector(".text-muted-foreground\\/50")).toBeInTheDocument();
+    expect(screen.queryByText(/awaiting payment/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel Order" })).not.toBeInTheDocument();
   });
 
   it("shows muted styling for cancelled order", () => {

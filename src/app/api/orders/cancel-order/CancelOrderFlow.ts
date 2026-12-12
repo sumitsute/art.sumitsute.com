@@ -50,7 +50,7 @@ export class CancelOrderFlow {
         );
       }
 
-      const cancelCheck = canCancelOrder(order.status, order.fulfillment_status);
+      const cancelCheck = canCancelOrder(order.status);
 
       if (!cancelCheck.allowed) {
         return NextResponse.json(

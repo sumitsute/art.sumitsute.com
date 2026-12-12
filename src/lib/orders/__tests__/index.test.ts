@@ -71,7 +71,6 @@ function makeOrderRow(overrides?: Partial<OrderRow>): OrderRow {
     shipping_city: "Mumbai",
     shipping_pincode: "400001",
     shipping_state: "",
-    fulfillment_status: null,
     tracking_company: null,
     tracking_url: null,
     tracking_number: null,

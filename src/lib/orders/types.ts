@@ -1,3 +1,5 @@
+import type { OrderStatus } from "./order-status";
+
 export interface ShippingFields {
   name: string;
   phone: string;
@@ -26,8 +28,6 @@ export interface PendingOrder {
   shipping_state: string;
 }
 
-export type FulfillmentStatus = "shipped" | "delivered" | null;
-
 export interface OrderRow {
   id: string;
   user_id: string;
@@ -40,7 +40,7 @@ export interface OrderRow {
   razorpay_order_id: string;
   razorpay_payment_id: string | null;
   razorpay_signature: string | null;
-  status: "pending" | "paid" | "cancelled";
+  status: OrderStatus;
   paid_at: string | null;
   shipping_name: string;
   shipping_phone: string;
@@ -49,7 +49,6 @@ export interface OrderRow {
   shipping_city: string;
   shipping_pincode: string;
   shipping_state: string;
-  fulfillment_status: string | null;
   tracking_company: string | null;
   tracking_url: string | null;
   tracking_number: string | null;
@@ -101,8 +100,7 @@ export interface OrderView {
   imageFilename: string;
   amountPaise: number;
   printSize: string;
-  status: string;
-  fulfillmentStatus: string | null;
+  status: OrderStatus;
   trackingNumber: string | null;
   trackingUrl: string | null;
   trackingCompany: string | null;

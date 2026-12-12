@@ -133,7 +133,6 @@ export class CreateOrderFlow {
           shipping_city: shipping.city,
           shipping_pincode: shipping.pincode,
           shipping_state: shipping.state || "",
-          fulfillment_status: null,
           tracking_company: null,
           tracking_url: null,
           tracking_number: null,

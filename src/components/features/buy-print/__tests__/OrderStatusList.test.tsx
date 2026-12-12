@@ -24,7 +24,6 @@ const paidOrder = {
   shipping_state: "Maharashtra",
   status: "paid" as const,
   paid_at: "2026-06-01T12:00:00Z",
-  fulfillment_status: null,
   tracking_company: null,
   tracking_url: null,
   tracking_number: null,
