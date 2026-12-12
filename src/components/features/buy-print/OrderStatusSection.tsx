@@ -4,14 +4,10 @@ import { OrderStatusList } from "./OrderStatusList";
 interface OrderStatusSectionProps {
   orders: OrderRow[];
   loading: boolean;
-  onCancelOrder?: (orderId: string) => Promise<{ success?: boolean }>;
+  onCancelOrder?: (orderId: string) => Promise<{ success?: boolean; error?: string }>;
 }
 
 export function OrderStatusSection({ orders, loading, onCancelOrder }: OrderStatusSectionProps) {
-  if (orders.length > 0) {
-    return <OrderStatusList orders={orders} onCancelOrder={onCancelOrder} />;
-  }
-
   if (loading) {
     return (
       <div className="rounded-sm glass-hover">
@@ -24,6 +20,10 @@ export function OrderStatusSection({ orders, loading, onCancelOrder }: OrderStat
         </div>
       </div>
     );
+  }
+
+  if (orders.length > 0) {
+    return <OrderStatusList orders={orders} onCancelOrder={onCancelOrder} />;
   }
 
   return null;

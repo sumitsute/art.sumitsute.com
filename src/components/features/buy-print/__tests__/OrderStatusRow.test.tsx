@@ -147,6 +147,16 @@ describe("OrderStatusRow", () => {
     expect(screen.queryByText(/\d{2}:\d{2}/)).not.toBeInTheDocument();
   });
 
+  it("shows Cancel Order for a pending order", () => {
+    render(<OrderStatusRow order={pendingOrder} onCancel={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Cancel Order" })).toBeInTheDocument();
+  });
+
+  it("hides Cancel Order for a paid order", () => {
+    render(<OrderStatusRow order={paidOrder} onCancel={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Cancel Order" })).not.toBeInTheDocument();
+  });
+
   it("renders 'Order Cancelled' for cancelled order", () => {
     render(<OrderStatusRow order={cancelledOrder} />);
     expect(screen.getByText("Order Cancelled")).toBeInTheDocument();

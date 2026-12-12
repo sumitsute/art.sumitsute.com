@@ -57,6 +57,15 @@ export function ImageModal({
     refreshOrder();
   }, [refreshOrder]);
 
+  const handleCancelOrder = React.useCallback(
+    async (orderId: string) => {
+      const result = await cancelOrder(orderId);
+      if (result.success) refreshOrder();
+      return result;
+    },
+    [cancelOrder, refreshOrder],
+  );
+
   const handlePayButton = () => {
     if (showBuyForm) {
       buyFormRef.current?.submit();
@@ -94,7 +103,7 @@ export function ImageModal({
             <OrderStatusSection
               orders={orders}
               loading={orderLoading}
-              onCancelOrder={cancelOrder}
+              onCancelOrder={handleCancelOrder}
             />
 
             <BuyPrintSection

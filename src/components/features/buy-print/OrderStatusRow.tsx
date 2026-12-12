@@ -9,7 +9,7 @@ import { OrderTrackingInfo } from "./OrderTrackingInfo";
 
 interface OrderStatusRowProps {
   order: OrderRow | null;
-  onCancel?: (orderId: string) => Promise<{ success?: boolean }>;
+  onCancel?: (orderId: string) => Promise<{ success?: boolean; error?: string }>;
 }
 
 function formatDate(dateStr: string): string {

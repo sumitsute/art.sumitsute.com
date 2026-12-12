@@ -3,7 +3,7 @@ import { OrderStatusRow } from "./OrderStatusRow";
 
 interface OrderStatusListProps {
   orders: OrderRow[];
-  onCancelOrder?: (orderId: string) => Promise<{ success?: boolean }>;
+  onCancelOrder?: (orderId: string) => Promise<{ success?: boolean; error?: string }>;
 }
 
 export function OrderStatusList({ orders, onCancelOrder }: OrderStatusListProps) {

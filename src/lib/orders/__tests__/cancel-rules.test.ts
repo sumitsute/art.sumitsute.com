@@ -8,10 +8,10 @@ describe("canCancelOrder", () => {
     expect(result.reason).toBeNull();
   });
 
-  it("allows cancel for paid order with no fulfillment", () => {
+  it("denies cancel for paid order even before printing starts", () => {
     const result = canCancelOrder("paid", null);
-    expect(result.allowed).toBe(true);
-    expect(result.reason).toBeNull();
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toBe("Paid orders can't be cancelled.");
   });
 
   it("allows cancel for pending order with null fulfillment", () => {

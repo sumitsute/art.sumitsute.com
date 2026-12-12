@@ -21,6 +21,8 @@ export function useOrdersQuery(imageFilename: string, enabled: boolean) {
       return;
     }
 
+    // Drop the previous image's orders so they are never shown for this one.
+    setOrders([]);
     setLoading(true);
 
     const controller = new AbortController();
