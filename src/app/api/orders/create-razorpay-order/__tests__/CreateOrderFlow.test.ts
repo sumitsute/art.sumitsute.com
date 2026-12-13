@@ -35,8 +35,8 @@ function setup(open: OrderRow[] = []) {
   };
   const gateway = { createOrder: vi.fn().mockResolvedValue({ id: "order_new_1" }) };
   const notifier = {
-    notifyOrderCreated: vi.fn().mockResolvedValue(undefined),
-    notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined),
+    notifyOrderCreated: vi.fn(),
+    notifyEventWriteFailed: vi.fn(),
   };
   const validator = {
     validateCreateOrderRequest: vi.fn().mockReturnValue({ valid: true, value: request }),

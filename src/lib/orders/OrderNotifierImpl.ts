@@ -1,6 +1,7 @@
 import type { InsertEventInput, OrderRow } from "./types";
-import type { IOrderNotifier } from "./contracts/IOrderNotifier";
-import type { TelegramNotifier } from "@/lib/notifications/types";
+import type { IOrderNotifier, OrderErrorIds } from "./contracts/IOrderNotifier";
+import type { TelegramNotifier, OrderNotificationPayload } from "@/lib/notifications/types";
+import type { RunInBackground } from "@/lib/background/after-response";
 import {
   toOrderErrorNotificationPayload,
   toOrderNotificationPayload,
@@ -13,44 +14,46 @@ export class OrderNotifierImpl implements IOrderNotifier {
     private ownerEmailSender: OrderEmailSender,
     private buyerEmailSender: OrderEmailSender,
     private telegramNotifier: TelegramNotifier,
+    private runInBackground: RunInBackground,
   ) {}
 
-  async notifyOrderCreated(order: OrderRow, razorpayOrderId: string): Promise<void> {
-    void this.telegramNotifier.notifyOrder(
-      toOrderNotificationPayload(order, "order_created", { razorpayOrderId }),
-    );
+  notifyOrderCreated(order: OrderRow, razorpayOrderId: string): void {
+    this.telegram(toOrderNotificationPayload(order, "order_created", { razorpayOrderId }));
   }
 
-  async notifyPaymentVerified(order: OrderRow): Promise<void> {
-    this.ownerEmailSender(order).catch((err) => {
-      console.error("[notifier] Owner email failed:", err);
-    });
-    this.buyerEmailSender(order).catch((err) => {
-      console.error("[notifier] Buyer email failed:", err);
-    });
-
-    void this.telegramNotifier.notifyOrder(
-      toOrderNotificationPayload(order, "payment_verified"),
-    );
+  notifyPaymentVerified(order: OrderRow): void {
+    this.runInBackground("Owner order email", () => this.ownerEmailSender(order));
+    this.runInBackground("Buyer order email", () => this.buyerEmailSender(order));
+    this.telegram(toOrderNotificationPayload(order, "payment_verified"));
   }
 
-  async notifyOrderCancelled(order: OrderRow): Promise<void> {
-    void this.telegramNotifier.notifyOrder(
-      toOrderNotificationPayload(order, "order_cancelled"),
-    );
+  notifyOrderCancelled(order: OrderRow): void {
+    this.telegram(toOrderNotificationPayload(order, "order_cancelled"));
   }
 
-  async notifyWebhookError(errorMessage: string, razorpayOrderId?: string): Promise<void> {
-    void this.telegramNotifier.notifyOrder(
-      toOrderErrorNotificationPayload(errorMessage, razorpayOrderId),
-    );
+  notifyAlreadyPaid(order: OrderRow, razorpayOrderId: string): void {
+    this.telegram(toOrderNotificationPayload(order, "already_paid", { razorpayOrderId }));
   }
 
-  async notifyEventWriteFailed(input: InsertEventInput): Promise<void> {
-    void this.telegramNotifier.notifyOrder(
+  notifyOrderError(order: OrderRow, errorMessage: string, ids: OrderErrorIds = {}): void {
+    this.telegram(toOrderNotificationPayload(order, "error", { errorMessage, ...ids }));
+  }
+
+  notifyWebhookError(errorMessage: string, razorpayOrderId?: string): void {
+    this.telegram(toOrderErrorNotificationPayload(errorMessage, razorpayOrderId));
+  }
+
+  notifyEventWriteFailed(input: InsertEventInput): void {
+    this.telegram(
       toOrderErrorNotificationPayload(
         `Order history write failed: ${input.event} for order ${input.order_id}`,
       ),
+    );
+  }
+
+  private telegram(payload: OrderNotificationPayload): void {
+    this.runInBackground(`Order Telegram message (${payload.status})`, () =>
+      this.telegramNotifier.notifyOrder(payload),
     );
   }
 }

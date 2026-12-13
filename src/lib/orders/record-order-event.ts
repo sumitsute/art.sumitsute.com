@@ -7,11 +7,12 @@ interface RecordOrderEventOptions {
   /** Log prefix, e.g. "cancel-order" or "webhook". */
   source: string;
   /**
-   * Who to tell when the write fails. Every caller passes the order notifier
-   * so the owner hears about the gap on Telegram. Webhook handlers also answer
-   * with an error so Razorpay retries; each failed retry alerts again.
+   * Who to tell when the write fails, so the owner hears about the gap on
+   * Telegram (sent after the response). Required, so no caller can skip it.
+   * Webhook handlers also answer with an error so Razorpay retries; each
+   * failed retry alerts again.
    */
-  alert?: Pick<IOrderNotifier, "notifyEventWriteFailed">;
+  alert: Pick<IOrderNotifier, "notifyEventWriteFailed">;
 }
 
 /**
@@ -39,14 +40,10 @@ export async function recordOrderEvent(
     order_id: input.order_id,
     event: input.event,
   });
-  if (alert) {
-    const alertFailed = (err: unknown) =>
-      console.error(`[${source}] Failed to send the event-write alert:`, err);
-    try {
-      void Promise.resolve(alert.notifyEventWriteFailed(input)).catch(alertFailed);
-    } catch (err) {
-      alertFailed(err);
-    }
+  try {
+    alert.notifyEventWriteFailed(input);
+  } catch (err) {
+    console.error(`[${source}] Failed to send the event-write alert:`, err);
   }
   return false;
 }

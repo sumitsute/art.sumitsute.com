@@ -20,8 +20,8 @@ function setup(order: OrderRow = makeOrder()) {
     insertEvent: vi.fn().mockResolvedValue({ data: {}, error: null }),
   };
   const notifier = {
-    notifyPaymentVerified: vi.fn().mockResolvedValue(undefined),
-    notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined),
+    notifyPaymentVerified: vi.fn(),
+    notifyEventWriteFailed: vi.fn(),
   };
   const gateway = { verifyPayment: vi.fn().mockReturnValue(true) };
   const validator = {

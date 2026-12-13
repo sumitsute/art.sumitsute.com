@@ -5,7 +5,6 @@ import { OrderPaidHandler } from "../OrderPaidHandler";
 import { PaymentFailedHandler } from "../PaymentFailedHandler";
 import type { IOrderRepository } from "@/lib/orders/contracts/IOrderRepository";
 import type { IOrderNotifier } from "@/lib/orders/contracts/IOrderNotifier";
-import type { TelegramNotifier } from "@/lib/notifications/types";
 import type { WebhookPayload } from "../../WebhookEventHandlerRegistry";
 import { makeOrder } from "@/lib/orders/__tests__/order-fixtures";
 import type { OrderRow } from "@/lib/orders/types";
@@ -30,17 +29,17 @@ function deps(order: OrderRow | null) {
     insertEvent: vi.fn().mockResolvedValue({ data: {}, error: null }),
   };
   const notifier = {
-    notifyPaymentVerified: vi.fn().mockResolvedValue(undefined),
-    notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined),
+    notifyPaymentVerified: vi.fn(),
+    notifyAlreadyPaid: vi.fn(),
+    notifyOrderError: vi.fn(),
+    notifyWebhookError: vi.fn(),
+    notifyEventWriteFailed: vi.fn(),
   };
-  const telegram = { notifyOrder: vi.fn().mockResolvedValue(undefined) };
   return {
     repo,
     notifier,
-    telegram,
     asRepo: repo as unknown as IOrderRepository,
     asNotifier: notifier as unknown as IOrderNotifier,
-    asTelegram: telegram as unknown as TelegramNotifier,
   };
 }
 
@@ -57,7 +56,7 @@ afterEach(() => {
 
 describe("PaymentCapturedHandler", () => {
   const run = (d: ReturnType<typeof deps>) =>
-    new PaymentCapturedHandler(d.asRepo, d.asNotifier, d.asTelegram).handle(DB, capturedPayload, WEBHOOK_ID);
+    new PaymentCapturedHandler(d.asRepo, d.asNotifier).handle(DB, capturedPayload, WEBHOOK_ID);
 
   it("marks paid, records the webhook ID, sends the paid emails and answers 200", async () => {
     const d = deps(makeOrder());
@@ -114,7 +113,19 @@ describe("PaymentCapturedHandler", () => {
     expect(res.status).toBe(200);
     expect(d.repo.updateToPaid).not.toHaveBeenCalled();
     expect(d.notifier.notifyPaymentVerified).not.toHaveBeenCalled();
+    expect(d.notifier.notifyAlreadyPaid).toHaveBeenCalledWith(expect.objectContaining({ status: "paid" }), "order_1");
     expect(webhookEvent(d)).toHaveLength(1);
+  });
+
+  it("tells the owner about a payment for an unknown order and answers 200", async () => {
+    const d = deps(null);
+    const res = await run(d);
+
+    expect(res.status).toBe(200);
+    expect(d.notifier.notifyWebhookError).toHaveBeenCalledWith(
+      "order_not_found for razorpay_order_id order_1",
+      "order_1",
+    );
   });
 
   it("answers 500 with no Telegram message when an already-paid record fails", async () => {
@@ -124,7 +135,7 @@ describe("PaymentCapturedHandler", () => {
     const res = await run(d);
 
     expect(res.status).toBe(500);
-    expect(d.telegram.notifyOrder).not.toHaveBeenCalled();
+    expect(d.notifier.notifyAlreadyPaid).not.toHaveBeenCalled();
   });
 
   it("answers 500 when the record fails after a race already marked it paid", async () => {
@@ -136,7 +147,7 @@ describe("PaymentCapturedHandler", () => {
 
     expect(res.status).toBe(500);
     expect(d.notifier.notifyPaymentVerified).not.toHaveBeenCalled();
-    expect(d.telegram.notifyOrder).not.toHaveBeenCalled();
+    expect(d.notifier.notifyAlreadyPaid).not.toHaveBeenCalled();
   });
 
   it("records a failed update without the webhook ID, so the retry isn't a duplicate", async () => {
@@ -149,6 +160,11 @@ describe("PaymentCapturedHandler", () => {
     const [event] = webhookEvent(d);
     expect(event.metadata).not.toHaveProperty("webhook_event_id");
     expect(event.metadata).toMatchObject({ outcome: "update_failed" });
+    expect(d.notifier.notifyOrderError).toHaveBeenCalledWith(
+      expect.objectContaining({ id: event.order_id }),
+      expect.stringContaining("DB update failed"),
+      { razorpayOrderId: "order_1" },
+    );
   });
 });
 
@@ -175,13 +191,18 @@ describe("PaymentFailedHandler", () => {
     event: "payment.failed",
     payload: { payment: { entity: { id: "pay_1", order_id: "order_1", error_code: "BAD", error_description: "Declined" } } },
   };
-  const run = (d: ReturnType<typeof deps>) => new PaymentFailedHandler(d.asRepo, d.asNotifier, d.asTelegram).handle(DB, payload, WEBHOOK_ID);
+  const run = (d: ReturnType<typeof deps>) => new PaymentFailedHandler(d.asRepo, d.asNotifier).handle(DB, payload, WEBHOOK_ID);
 
   it("records payment.failed, alerts the owner once and answers 200", async () => {
     const d = deps(makeOrder());
     expect((await run(d)).status).toBe(200);
     expect(webhookEvent(d)[0]).toMatchObject({ event: "payment.failed" });
-    expect(d.telegram.notifyOrder).toHaveBeenCalledTimes(1);
+    expect(d.notifier.notifyOrderError).toHaveBeenCalledTimes(1);
+    expect(d.notifier.notifyOrderError).toHaveBeenCalledWith(
+      expect.objectContaining({ razorpay_order_id: expect.any(String) }),
+      "Payment failed: Declined",
+      { razorpayOrderId: "order_1", razorpayPaymentId: "pay_1" },
+    );
   });
 
   it("answers 500 before alerting when the record fails, so the retry alerts once", async () => {
@@ -189,7 +210,7 @@ describe("PaymentFailedHandler", () => {
     d.repo.insertEvent.mockResolvedValueOnce(WRITE_FAILED);
 
     expect((await run(d)).status).toBe(500);
-    expect(d.telegram.notifyOrder).not.toHaveBeenCalled();
+    expect(d.notifier.notifyOrderError).not.toHaveBeenCalled();
     expect(d.notifier.notifyEventWriteFailed).toHaveBeenCalledWith(expect.objectContaining({ event: "payment.failed" }));
   });
 });

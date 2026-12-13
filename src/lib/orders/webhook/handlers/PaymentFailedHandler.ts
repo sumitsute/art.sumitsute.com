@@ -2,9 +2,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IOrderRepository } from "@/lib/orders/contracts/IOrderRepository";
 import type { IOrderNotifier } from "@/lib/orders/contracts/IOrderNotifier";
-import type { TelegramNotifier } from "@/lib/notifications/types";
 import type { WebhookEventHandler, WebhookPayload } from "../WebhookEventHandlerRegistry";
-import { toOrderNotificationPayload } from "../../order-notification-payload";
 import { recordOrderEvent } from "../../record-order-event";
 import { eventWriteFailed, WEBHOOK_SOURCE } from "./event-write-failed";
 
@@ -12,7 +10,6 @@ export class PaymentFailedHandler implements WebhookEventHandler {
   constructor(
     private orderRepo: IOrderRepository,
     private orderNotifier: IOrderNotifier,
-    private telegramNotifier: TelegramNotifier,
   ) {}
 
   async handle(
@@ -56,12 +53,10 @@ export class PaymentFailedHandler implements WebhookEventHandler {
       return eventWriteFailed();
     }
 
-    void this.telegramNotifier.notifyOrder(
-      toOrderNotificationPayload(order, "error", {
-        errorMessage: `Payment failed: ${errorDesc || errorCode || "Unknown error"}`,
-        razorpayOrderId,
-        razorpayPaymentId: paymentId,
-      }),
+    this.orderNotifier.notifyOrderError(
+      order,
+      `Payment failed: ${errorDesc || errorCode || "Unknown error"}`,
+      { razorpayOrderId, razorpayPaymentId: paymentId },
     );
 
     return NextResponse.json({ status: "logged" }, { status: 200 });

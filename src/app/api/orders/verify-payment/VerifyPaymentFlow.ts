@@ -141,7 +141,7 @@ export class VerifyPaymentFlow {
         },
       });
 
-      await this.deps.orderNotifier.notifyPaymentVerified(paidOrderRow);
+      this.deps.orderNotifier.notifyPaymentVerified(paidOrderRow);
 
       return NextResponse.json({
         success: true,

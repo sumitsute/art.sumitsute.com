@@ -89,7 +89,7 @@ export class CancelOrderFlow {
         { source: "cancel-order", alert: this.deps.orderNotifier },
       );
 
-      void this.deps.orderNotifier.notifyOrderCancelled(cancelledOrder);
+      this.deps.orderNotifier.notifyOrderCancelled(cancelledOrder);
 
       return NextResponse.json({
         success: true,

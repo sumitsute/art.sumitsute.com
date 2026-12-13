@@ -18,8 +18,8 @@ function setup() {
     insertEvent: vi.fn().mockResolvedValue({ data: {}, error: null }),
   };
   const notifier = {
-    notifyOrderCancelled: vi.fn().mockResolvedValue(undefined),
-    notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined),
+    notifyOrderCancelled: vi.fn(),
+    notifyEventWriteFailed: vi.fn(),
   };
   const validator = {
     validateCancelOrderRequest: vi.fn().mockReturnValue({ valid: true, value: { orderId: order.id } }),

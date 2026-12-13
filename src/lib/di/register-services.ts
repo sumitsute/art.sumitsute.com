@@ -14,6 +14,7 @@ import { OrderValidatorImpl } from "@/lib/orders/OrderValidatorImpl";
 import { getPaymentGateway } from "@/lib/orders/payment-gateway";
 import { telegramNotifier } from "@/lib/notifications/telegram-notifier";
 import { sendOwnerOrderEmail, sendBuyerOrderEmail } from "@/lib/orders/email";
+import { runAfterResponse } from "@/lib/background/after-response";
 import { WebhookEventHandlerRegistry } from "@/lib/orders/webhook/WebhookEventHandlerRegistry";
 import { PaymentCapturedHandler } from "@/lib/orders/webhook/handlers/PaymentCapturedHandler";
 import { PaymentFailedHandler } from "@/lib/orders/webhook/handlers/PaymentFailedHandler";
@@ -25,6 +26,7 @@ export function registerServices(container: Container): void {
     sendOwnerOrderEmail,
     sendBuyerOrderEmail,
     telegramNotifier,
+    runAfterResponse,
   );
 
   container.register(ORDER_REPOSITORY, orderRepository);
@@ -36,11 +38,11 @@ export function registerServices(container: Container): void {
   const webhookHandlers = new WebhookEventHandlerRegistry();
   webhookHandlers.register(
     "payment.captured",
-    new PaymentCapturedHandler(orderRepository, orderNotifier, telegramNotifier),
+    new PaymentCapturedHandler(orderRepository, orderNotifier),
   );
   webhookHandlers.register(
     "payment.failed",
-    new PaymentFailedHandler(orderRepository, orderNotifier, telegramNotifier),
+    new PaymentFailedHandler(orderRepository, orderNotifier),
   );
   webhookHandlers.register("order.paid", new OrderPaidHandler(orderRepository, orderNotifier));
   container.register(WEBHOOK_EVENT_HANDLER_REGISTRY, webhookHandlers);

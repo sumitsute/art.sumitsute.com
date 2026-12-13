@@ -37,7 +37,7 @@ describe("recordOrderEvent", () => {
 
   it("writes the event, waits for it and returns true", async () => {
     const repo = repoReturning({ data: { id: "ev-1" }, error: null });
-    const alert = { notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined) };
+    const alert = { notifyEventWriteFailed: vi.fn() };
 
     await expect(recordOrderEvent(repo, DB, input, { source: "test", alert })).resolves.toBe(true);
 
@@ -48,7 +48,7 @@ describe("recordOrderEvent", () => {
 
   it("returns false, logs and alerts the owner when the write fails", async () => {
     const repo = repoReturning({ data: null, error: { message: "db down" } });
-    const alert = { notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined) };
+    const alert = { notifyEventWriteFailed: vi.fn() };
 
     await expect(recordOrderEvent(repo, DB, input, { source: "cancel-order", alert })).resolves.toBe(false);
 
@@ -63,27 +63,10 @@ describe("recordOrderEvent", () => {
   it("treats a thrown error like a failed write, never throwing itself", async () => {
     const repo = repoReturning(new Error("network"));
 
-    await expect(recordOrderEvent(repo, DB, input, { source: "webhook" })).resolves.toBe(false);
+    const alert = { notifyEventWriteFailed: vi.fn() };
+
+    await expect(recordOrderEvent(repo, DB, input, { source: "webhook", alert })).resolves.toBe(false);
     expect(console.error).toHaveBeenCalled();
   });
 
-  it("only logs when no alert is given (webhooks retry instead)", async () => {
-    const repo = repoReturning({ data: null, error: { message: "x" } });
-
-    await expect(recordOrderEvent(repo, DB, input, { source: "webhook" })).resolves.toBe(false);
-    expect(console.error).toHaveBeenCalledTimes(1);
-  });
-
-  it("survives the alert itself failing", async () => {
-    const repo = repoReturning({ data: null, error: { message: "x" } });
-    const alert = { notifyEventWriteFailed: vi.fn().mockRejectedValue(new Error("telegram down")) };
-
-    await expect(recordOrderEvent(repo, DB, input, { source: "test", alert })).resolves.toBe(false);
-    await vi.waitFor(() =>
-      expect(console.error).toHaveBeenCalledWith(
-        "[test] Failed to send the event-write alert:",
-        expect.any(Error),
-      ),
-    );
-  });
 });

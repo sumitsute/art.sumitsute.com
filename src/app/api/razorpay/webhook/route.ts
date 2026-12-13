@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     return await flow.execute(rawBody, signature, supabase);
   } catch (error: unknown) {
     console.error("[webhook] Unexpected error:", error);
-    void container
+    container
       .resolve(ORDER_NOTIFIER)
       .notifyWebhookError(
         error instanceof Error ? error.message : "Webhook processing failed",

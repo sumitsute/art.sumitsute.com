@@ -154,7 +154,7 @@ export class CreateOrderFlow {
       // Only after the new order exists: the buyer is never left with none.
       await this.cancelReplacedOrders(admin, ctx.user.id, replacedIds, insertData.id);
 
-      void this.deps.orderNotifier.notifyOrderCreated(
+      this.deps.orderNotifier.notifyOrderCreated(
         {
           id: insertData.id,
           image_filename: orderRequest.imageFilename,
