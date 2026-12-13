@@ -4,6 +4,8 @@ import type { IOrderRepository } from "@/lib/orders/contracts/IOrderRepository";
 import type { IOrderNotifier } from "@/lib/orders/contracts/IOrderNotifier";
 import type { IOrderValidator } from "@/lib/orders/contracts/IOrderValidator";
 import type { PaymentGateway } from "@/lib/orders/payment-gateway";
+import type { InsertEventInput } from "@/lib/orders/types";
+import { recordOrderEvent } from "@/lib/orders/record-order-event";
 
 interface VerifyPaymentDeps {
   orderRepo: IOrderRepository;
@@ -52,7 +54,7 @@ export class VerifyPaymentFlow {
       }
 
       if (order.status === "paid") {
-        void this.deps.orderRepo.insertEvent(ctx.getAdminSupabase(), {
+        await this.recordEvent(ctx, {
           order_id: order.id,
           event: "payment.duplicate_verify",
           metadata: {
@@ -115,7 +117,7 @@ export class VerifyPaymentFlow {
       }
 
       if (raceRecovered) {
-        void this.deps.orderRepo.insertEvent(ctx.getAdminSupabase(), {
+        await this.recordEvent(ctx, {
           order_id: paidOrderRow.id,
           event: "payment.duplicate_verify",
           metadata: {
@@ -130,7 +132,7 @@ export class VerifyPaymentFlow {
         });
       }
 
-      void this.deps.orderRepo.insertEvent(ctx.getAdminSupabase(), {
+      await this.recordEvent(ctx, {
         order_id: paidOrderRow.id,
         event: "payment.verified",
         metadata: {
@@ -152,5 +154,16 @@ export class VerifyPaymentFlow {
         { status: 500 },
       );
     }
+  }
+
+  /**
+   * Writes an order event and waits for it. The buyer's payment is settled
+   * either way; a lost event is logged and sent to the owner on Telegram.
+   */
+  private async recordEvent(ctx: OrderFlowContext, input: InsertEventInput): Promise<void> {
+    await recordOrderEvent(this.deps.orderRepo, ctx.getAdminSupabase(), input, {
+      source: "verify-payment",
+      alert: this.deps.orderNotifier,
+    });
   }
 }

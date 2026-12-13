@@ -5,7 +5,7 @@ import { ORDER_AMOUNT_PAISE, ORDER_CURRENCY, ORDER_PRINT_SIZE } from "./constant
  * How old an open order can be and still be reopened by "Buy again".
  * Pending orders expire after 30 minutes (migration 008). Reopening must
  * leave the buyer time to pay before that, so the window is the expiry
- * minus the 10-minute checkout countdown: 20 minutes (Q7, revised).
+ * minus the 10-minute checkout countdown: 20 minutes.
  */
 export const REUSE_WINDOW_MS = 20 * 60 * 1000;
 

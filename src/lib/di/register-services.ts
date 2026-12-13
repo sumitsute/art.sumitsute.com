@@ -40,8 +40,8 @@ export function registerServices(container: Container): void {
   );
   webhookHandlers.register(
     "payment.failed",
-    new PaymentFailedHandler(orderRepository, telegramNotifier),
+    new PaymentFailedHandler(orderRepository, orderNotifier, telegramNotifier),
   );
-  webhookHandlers.register("order.paid", new OrderPaidHandler(orderRepository));
+  webhookHandlers.register("order.paid", new OrderPaidHandler(orderRepository, orderNotifier));
   container.register(WEBHOOK_EVENT_HANDLER_REGISTRY, webhookHandlers);
 }

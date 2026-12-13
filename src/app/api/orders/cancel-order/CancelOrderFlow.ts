@@ -4,6 +4,7 @@ import type { IOrderRepository } from "@/lib/orders/contracts/IOrderRepository";
 import type { IOrderNotifier } from "@/lib/orders/contracts/IOrderNotifier";
 import type { IOrderValidator } from "@/lib/orders/contracts/IOrderValidator";
 import { canCancelOrder } from "@/lib/orders/cancel-rules";
+import { recordOrderEvent } from "@/lib/orders/record-order-event";
 
 interface CancelOrderDeps {
   orderRepo: IOrderRepository;
@@ -76,11 +77,17 @@ export class CancelOrderFlow {
         );
       }
 
-      void this.deps.orderRepo.insertEvent(adminSupabase, {
-        order_id: orderId,
-        event: "order.cancelled",
-        metadata: { reason: "user_requested" },
-      });
+      // The order is cancelled either way; a lost event is logged and sent to the owner.
+      await recordOrderEvent(
+        this.deps.orderRepo,
+        adminSupabase,
+        {
+          order_id: orderId,
+          event: "order.cancelled",
+          metadata: { reason: "user_requested", from: "pending", to: "cancelled", actor: "buyer" },
+        },
+        { source: "cancel-order", alert: this.deps.orderNotifier },
+      );
 
       void this.deps.orderNotifier.notifyOrderCancelled(cancelledOrder);
 

@@ -8,6 +8,9 @@ import {
   toOrderErrorNotificationPayload,
   toOrderNotificationPayload,
 } from "../../order-notification-payload";
+import { recordOrderEvent } from "../../record-order-event";
+import type { InsertEventInput } from "../../types";
+import { eventWriteFailed, WEBHOOK_SOURCE } from "./event-write-failed";
 
 export class PaymentCapturedHandler implements WebhookEventHandler {
   constructor(
@@ -41,11 +44,11 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
     }
 
     if (order.status === "paid") {
-      void this.orderRepo.insertEvent(supabase, {
-        order_id: order.id,
-        event: "webhook.received",
-        metadata: { event: "payment.captured", webhook_event_id: webhookEventId, razorpay_payment_id: paymentId },
-      });
+      // Record first: if the write fails, answer 500 and let Razorpay retry,
+      // so the duplicate check has this webhook's ID next time.
+      if (!(await this.record(supabase, order.id, webhookEventId, paymentId))) {
+        return eventWriteFailed();
+      }
       void this.telegramNotifier.notifyOrder(
         toOrderNotificationPayload(order, "already_paid", { razorpayOrderId }),
       );
@@ -66,11 +69,17 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
         updateError,
         { razorpay_order_id: razorpayOrderId },
       );
-      void this.orderRepo.insertEvent(supabase, {
-        order_id: order.id,
-        event: "webhook.received",
-        metadata: { event: "payment.captured", razorpay_payment_id: paymentId },
-      });
+      // No webhook_event_id: the retry must not look like a duplicate.
+      await recordOrderEvent(
+        this.orderRepo,
+        supabase,
+        {
+          order_id: order.id,
+          event: "webhook.received",
+          metadata: { event: "payment.captured", razorpay_payment_id: paymentId, outcome: "update_failed" },
+        },
+        { source: WEBHOOK_SOURCE, alert: this.orderNotifier },
+      );
       void this.telegramNotifier.notifyOrder(
         toOrderNotificationPayload(order, "error", {
           errorMessage: `DB update failed: ${updateError}`,
@@ -81,11 +90,9 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
     }
 
     if (raceRecovered) {
-      void this.orderRepo.insertEvent(supabase, {
-        order_id: order.id,
-        event: "webhook.received",
-        metadata: { event: "payment.captured", webhook_event_id: webhookEventId, razorpay_payment_id: paymentId },
-      });
+      if (!(await this.record(supabase, order.id, webhookEventId, paymentId))) {
+        return eventWriteFailed();
+      }
       void this.telegramNotifier.notifyOrder(
         toOrderNotificationPayload(order, "already_paid", { razorpayOrderId }),
       );
@@ -94,14 +101,31 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
 
     const paidOrder = updatedOrderRow || order;
 
-    void this.orderRepo.insertEvent(supabase, {
-      order_id: paidOrder.id,
-      event: "webhook.received",
-      metadata: { event: "payment.captured", webhook_event_id: webhookEventId, razorpay_payment_id: paymentId },
-    });
+    const recorded = await this.record(supabase, paidOrder.id, webhookEventId, paymentId);
 
+    // The order is paid now, so the paid emails go out exactly once, here. A
+    // retry after a failed write finds the order paid and only records it.
     await this.orderNotifier.notifyPaymentVerified(paidOrder);
 
+    if (!recorded) return eventWriteFailed();
     return NextResponse.json({ status: "marked_paid" }, { status: 200 });
+  }
+
+  /** Records this webhook delivery against the order; false if the write failed. */
+  private record(
+    supabase: SupabaseClient,
+    orderId: string,
+    webhookEventId: string,
+    paymentId: string,
+  ): Promise<boolean> {
+    const input: InsertEventInput = {
+      order_id: orderId,
+      event: "webhook.received",
+      metadata: { event: "payment.captured", webhook_event_id: webhookEventId, razorpay_payment_id: paymentId },
+    };
+    return recordOrderEvent(this.orderRepo, supabase, input, {
+      source: WEBHOOK_SOURCE,
+      alert: this.orderNotifier,
+    });
   }
 }

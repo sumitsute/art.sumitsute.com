@@ -1,4 +1,4 @@
-import type { OrderRow } from "./types";
+import type { InsertEventInput, OrderRow } from "./types";
 import type { IOrderNotifier } from "./contracts/IOrderNotifier";
 import type { TelegramNotifier } from "@/lib/notifications/types";
 import {
@@ -43,6 +43,14 @@ export class OrderNotifierImpl implements IOrderNotifier {
   async notifyWebhookError(errorMessage: string, razorpayOrderId?: string): Promise<void> {
     void this.telegramNotifier.notifyOrder(
       toOrderErrorNotificationPayload(errorMessage, razorpayOrderId),
+    );
+  }
+
+  async notifyEventWriteFailed(input: InsertEventInput): Promise<void> {
+    void this.telegramNotifier.notifyOrder(
+      toOrderErrorNotificationPayload(
+        `Order history write failed: ${input.event} for order ${input.order_id}`,
+      ),
     );
   }
 }

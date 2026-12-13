@@ -8,6 +8,7 @@ import type { PaymentGateway } from "@/lib/orders/payment-gateway";
 import { ORDER_AMOUNT_PAISE, ORDER_CURRENCY, ORDER_PRINT_SIZE } from "@/lib/orders/constants";
 import type { CreateOrderResponse, InsertEventInput, OrderRow } from "@/lib/orders/types";
 import { pickReusableOrder } from "@/lib/orders/order-reuse";
+import { recordOrderEvent } from "@/lib/orders/record-order-event";
 
 interface CreateOrderDeps {
   orderRepo: IOrderRepository;
@@ -260,14 +261,11 @@ export class CreateOrderFlow {
     }
   }
 
-  /** Writes an order event and waits for it; a failed write is logged, not thrown. */
+  /** Writes an order event and waits for it; a failure is logged and sent to the owner. */
   private async recordEvent(admin: SupabaseClient, input: InsertEventInput): Promise<void> {
-    const { error } = await this.deps.orderRepo.insertEvent(admin, input);
-    if (error) {
-      console.error("[create-razorpay-order] Failed to record event:", error, {
-        order_id: input.order_id,
-        event: input.event,
-      });
-    }
+    await recordOrderEvent(this.deps.orderRepo, admin, input, {
+      source: "create-razorpay-order",
+      alert: this.deps.orderNotifier,
+    });
   }
 }

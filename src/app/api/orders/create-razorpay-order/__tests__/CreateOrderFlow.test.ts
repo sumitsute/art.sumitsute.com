@@ -34,7 +34,10 @@ function setup(open: OrderRow[] = []) {
     insertEvent: vi.fn().mockResolvedValue({ data: {}, error: null }),
   };
   const gateway = { createOrder: vi.fn().mockResolvedValue({ id: "order_new_1" }) };
-  const notifier = { notifyOrderCreated: vi.fn().mockResolvedValue(undefined) };
+  const notifier = {
+    notifyOrderCreated: vi.fn().mockResolvedValue(undefined),
+    notifyEventWriteFailed: vi.fn().mockResolvedValue(undefined),
+  };
   const validator = {
     validateCreateOrderRequest: vi.fn().mockReturnValue({ valid: true, value: request }),
   };
@@ -71,7 +74,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("CreateOrderFlow: reuse an open order (Q7)", () => {
+describe("CreateOrderFlow: reuse an open order", () => {
   it("reopens checkout on a matching order under 20 minutes old", async () => {
     const t = setup([openOrder()]);
     const { status, body } = await t.run();
@@ -98,7 +101,7 @@ describe("CreateOrderFlow: reuse an open order (Q7)", () => {
     expect(t.notifier.notifyOrderCreated).not.toHaveBeenCalled();
   });
 
-  it("logs order.checkout_reopened on the reused order (Q8)", async () => {
+  it("logs order.checkout_reopened on the reused order", async () => {
     const t = setup([openOrder()]);
     await t.run();
 
@@ -203,7 +206,7 @@ describe("CreateOrderFlow: replace open orders", () => {
   });
 });
 
-describe("CreateOrderFlow: admin connection (Q11)", () => {
+describe("CreateOrderFlow: admin connection", () => {
   it("never uses the buyer's connection", async () => {
     const t = setup([openOrder({ created_at: minutesAgo(40) })]);
     await t.run();
@@ -286,6 +289,9 @@ describe("CreateOrderFlow: failures", () => {
       "[create-razorpay-order] Failed to record event:",
       { message: "event failed" },
       { order_id: "old-1", event: "order.checkout_reopened" },
+    );
+    expect(t.notifier.notifyEventWriteFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "order.checkout_reopened" }),
     );
   });
 
