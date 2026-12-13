@@ -5,12 +5,20 @@ import type { IOrderRepository } from "./contracts/IOrderRepository";
 import { OrderRepository } from "./repository";
 
 export class OrderRepositoryImpl implements IOrderRepository {
-  async cancelPendingForUserAndImage(
+  async findPendingByUserAndImage(
     supabase: SupabaseClient,
     userId: string,
     imageFilename: string,
-  ): Promise<{ error: unknown }> {
-    return OrderRepository.cancelPendingForUserAndImage(supabase, userId, imageFilename);
+  ): Promise<{ data: OrderRow[]; error: unknown }> {
+    return OrderRepository.findPendingByUserAndImage(supabase, userId, imageFilename);
+  }
+
+  async cancelPendingByIds(
+    supabase: SupabaseClient,
+    userId: string,
+    orderIds: readonly string[],
+  ): Promise<{ data: OrderRow[]; error: unknown }> {
+    return OrderRepository.cancelPendingByIds(supabase, userId, orderIds);
   }
 
   async findAllByUserAndImage(

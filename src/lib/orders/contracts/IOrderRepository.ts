@@ -3,11 +3,17 @@ import type { OrderRow, OrderEventRow, InsertEventInput } from "../types";
 import type { CreatePendingOrderInput, UpdateToPaidInput } from "../repository";
 
 export interface IOrderRepository {
-  cancelPendingForUserAndImage(
+  findPendingByUserAndImage(
     supabase: SupabaseClient,
     userId: string,
     imageFilename: string,
-  ): Promise<{ error: unknown }>;
+  ): Promise<{ data: OrderRow[]; error: unknown }>;
+
+  cancelPendingByIds(
+    supabase: SupabaseClient,
+    userId: string,
+    orderIds: readonly string[],
+  ): Promise<{ data: OrderRow[]; error: unknown }>;
 
   findAllByUserAndImage(
     supabase: SupabaseClient,

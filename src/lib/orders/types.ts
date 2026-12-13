@@ -76,12 +76,17 @@ export interface CancellationRules {
   reason: string | null;
 }
 
+/** What POST /api/orders/create-razorpay-order returns on success. */
 export interface CreateOrderResponse {
+  success: true;
   razorpay_key_id: string;
   razorpay_order_id: string;
   amount_paise: number;
   currency: string;
-  order_id: string;
+  order_db_id: string;
+  image_title: string;
+  /** True when an open order was reopened instead of creating a new one. */
+  reused: boolean;
 }
 
 export interface PaymentVerificationPayload {

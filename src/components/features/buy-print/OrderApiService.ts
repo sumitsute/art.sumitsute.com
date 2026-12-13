@@ -18,6 +18,8 @@ export interface CreateOrderApiResult {
   amount_paise: number;
   currency: string;
   order_db_id: string;
+  /** True when the server reopened an open order instead of creating one. */
+  reused: boolean;
 }
 
 export interface VerifyPaymentInput {
@@ -55,6 +57,7 @@ export class HttpOrderApi implements OrderApi {
       amount_paise: data.amount_paise,
       currency: data.currency || "INR",
       order_db_id: data.order_db_id,
+      reused: data.reused === true,
     };
   }
 

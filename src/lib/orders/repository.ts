@@ -27,20 +27,45 @@ export interface UpdateToPaidInput {
 }
 
 export const OrderRepository = {
-  async cancelPendingForUserAndImage(
+  /** This buyer's pending orders for one image, newest first. */
+  async findPendingByUserAndImage(
     supabase: SupabaseClient,
     userId: string,
     imageFilename: string,
-  ): Promise<{ error: any }> {
-    const { error } = await supabase
+  ): Promise<{ data: OrderRow[]; error: any }> {
+    const { data, error } = await supabase
       .from("orders")
-      .update({ status: "cancelled" })
+      .select("*")
       .eq("user_id", userId)
       .eq("image_filename", imageFilename)
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .order("created_at", { ascending: false });
 
-    if (error) return { error };
-    return { error: null };
+    if (error) return { data: [], error };
+    return { data: data as OrderRow[], error: null };
+  },
+
+  /**
+   * Cancels the given orders, but only those that belong to this buyer and
+   * are still pending. Returns the rows it actually cancelled.
+   */
+  async cancelPendingByIds(
+    supabase: SupabaseClient,
+    userId: string,
+    orderIds: readonly string[],
+  ): Promise<{ data: OrderRow[]; error: any }> {
+    if (orderIds.length === 0) return { data: [], error: null };
+
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("status", "pending")
+      .in("id", [...orderIds])
+      .select("*");
+
+    if (error) return { data: [], error };
+    return { data: data as OrderRow[], error: null };
   },
 
   async findAllByUserAndImage(
