@@ -32,6 +32,32 @@ export const ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatu
   refunded: [],
 };
 
+/**
+ * Every status falls in exactly one group (a test checks it), so code that
+ * branches on "where is the money" covers all of them.
+ */
+
+/** A payment that lands on an order in one of these is refunded. */
+export const LATE_PAYMENT_STATUSES: readonly OrderStatus[] = ["cancelled", "expired"];
+
+/** The payment is settled and the print is on its way. */
+export const PAID_STATUSES: readonly OrderStatus[] = ["paid", "printing", "shipped", "delivered"];
+
+/** The payment is being, or has been, returned. */
+export const REFUND_STATUSES: readonly OrderStatus[] = ["refunding", "refunded"];
+
+export function isLatePaymentStatus(status: OrderStatus): boolean {
+  return LATE_PAYMENT_STATUSES.includes(status);
+}
+
+export function isPaidStatus(status: OrderStatus): boolean {
+  return PAID_STATUSES.includes(status);
+}
+
+export function isRefundStatus(status: OrderStatus): boolean {
+  return REFUND_STATUSES.includes(status);
+}
+
 /** True if `from → to` is an arrow on the state map. Staying put is allowed. */
 export function canTransition(from: OrderStatus, to: OrderStatus): boolean {
   return from === to || ORDER_TRANSITIONS[from].includes(to);

@@ -52,6 +52,18 @@ describe("OrderNotifierImpl", () => {
       (n: OrderNotifierImpl) => n.notifyOrderError(makeOrder(), "Payment failed: Declined", { razorpayPaymentId: "pay_9" }),
       { status: "error", errorMessage: "Payment failed: Declined", razorpayPaymentId: "pay_9" },
     ],
+    [
+      "notifyRefundStarted",
+      (n: OrderNotifierImpl) =>
+        n.notifyRefundStarted(makeOrder(), { reason: "Late payment", amount_paise: 100, razorpay_payment_id: "pay_9" } as never, "rfnd_9"),
+      { status: "refund_started", note: "Late payment · refund rfnd_9 · ₹1.00", razorpayPaymentId: "pay_9" },
+    ],
+    [
+      "notifyRefundFailed",
+      (n: OrderNotifierImpl) =>
+        n.notifyRefundFailed(makeOrder(), { reason: "Late payment", razorpay_payment_id: "pay_9" } as never, "refused"),
+      { status: "error", errorMessage: "Refund failed (Late payment): refused. Refund it by hand in the Razorpay dashboard." },
+    ],
     ["notifyWebhookError", (n: OrderNotifierImpl) => n.notifyWebhookError("boom", "order_9"), { status: "error", errorMessage: "boom", razorpayOrderId: "order_9" }],
     [
       "notifyEventWriteFailed",

@@ -14,8 +14,23 @@ export interface CreateOrderResult {
   created_at: number;
 }
 
+export interface RefundPaymentInput {
+  paymentId: string;
+  amountPaise: number;
+  /** Our refund row id, so a Razorpay refund can be traced back. */
+  receipt: string;
+  notes?: Record<string, string>;
+}
+
+export interface RefundPaymentResult {
+  id: string;
+  status: string;
+}
+
 export interface PaymentGateway {
   createOrder(receipt: string): Promise<CreateOrderResult>;
+  /** Asks Razorpay to refund a captured payment. Throws if Razorpay refuses. */
+  refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult>;
   verifyPayment(payload: PaymentVerificationPayload): boolean;
   verifyWebhook(body: string, signature: string): boolean;
 }
@@ -63,6 +78,19 @@ export class RazorpayGateway implements PaymentGateway {
     }
   }
 
+  async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult> {
+    try {
+      const refund = await this.razorpay.payments.refund(input.paymentId, {
+        amount: input.amountPaise,
+        receipt: input.receipt,
+        notes: input.notes,
+      });
+      return { id: refund.id, status: String(refund.status) };
+    } catch (err: unknown) {
+      throw new Error(`Razorpay refund error: ${describeRazorpayError(err)}`);
+    }
+  }
+
   verifyPayment(payload: PaymentVerificationPayload): boolean {
     if (!this.keySecret) return false;
     const expected = this.hmacSha256(
@@ -81,6 +109,13 @@ export class RazorpayGateway implements PaymentGateway {
   private hmacSha256(data: string, secret: string): string {
     return createHmac("sha256", secret).update(data).digest("hex");
   }
+}
+
+/** Razorpay's SDK rejects with `{ error: { description } }`, not an Error. */
+function describeRazorpayError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  const description = (err as { error?: { description?: unknown } } | null)?.error?.description;
+  return typeof description === "string" ? description : String(err);
 }
 
 function safeCompareHex(expected: string, actual: string): boolean {

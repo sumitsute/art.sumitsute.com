@@ -19,6 +19,8 @@ import { WebhookEventHandlerRegistry } from "@/lib/orders/webhook/WebhookEventHa
 import { PaymentCapturedHandler } from "@/lib/orders/webhook/handlers/PaymentCapturedHandler";
 import { PaymentFailedHandler } from "@/lib/orders/webhook/handlers/PaymentFailedHandler";
 import { OrderPaidHandler } from "@/lib/orders/webhook/handlers/OrderPaidHandler";
+import { RefundRepository } from "@/lib/orders/refunds/RefundRepository";
+import { RefundService } from "@/lib/orders/refunds/RefundService";
 
 export function registerServices(container: Container): void {
   const orderRepository = new OrderRepositoryImpl();
@@ -35,10 +37,17 @@ export function registerServices(container: Container): void {
   container.register(ORDER_NOTIFIER, orderNotifier);
   container.register(ORDER_VALIDATOR, new OrderValidatorImpl());
 
+  const refundService = new RefundService({
+    refundRepo: RefundRepository,
+    orderRepo: orderRepository,
+    paymentGateway: getPaymentGateway(),
+    orderNotifier,
+  });
+
   const webhookHandlers = new WebhookEventHandlerRegistry();
   webhookHandlers.register(
     "payment.captured",
-    new PaymentCapturedHandler(orderRepository, orderNotifier),
+    new PaymentCapturedHandler(orderRepository, orderNotifier, refundService),
   );
   webhookHandlers.register(
     "payment.failed",

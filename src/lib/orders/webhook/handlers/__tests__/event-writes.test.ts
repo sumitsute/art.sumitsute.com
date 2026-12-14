@@ -15,7 +15,7 @@ const WRITE_FAILED = { data: null, error: { message: "insert failed" } };
 
 const capturedPayload: WebhookPayload = {
   event: "payment.captured",
-  payload: { payment: { entity: { id: "pay_1", order_id: "order_1" } } },
+  payload: { payment: { entity: { id: "pay_1", order_id: "order_1", amount: 100, currency: "INR" } } },
 };
 
 function deps(order: OrderRow | null) {
@@ -35,9 +35,11 @@ function deps(order: OrderRow | null) {
     notifyWebhookError: vi.fn(),
     notifyEventWriteFailed: vi.fn(),
   };
+  const refunds = { start: vi.fn().mockResolvedValue({ kind: "started", refund: {}, razorpayRefundId: "rfnd_1" }) };
   return {
     repo,
     notifier,
+    refunds,
     asRepo: repo as unknown as IOrderRepository,
     asNotifier: notifier as unknown as IOrderNotifier,
   };
@@ -56,7 +58,7 @@ afterEach(() => {
 
 describe("PaymentCapturedHandler", () => {
   const run = (d: ReturnType<typeof deps>) =>
-    new PaymentCapturedHandler(d.asRepo, d.asNotifier).handle(DB, capturedPayload, WEBHOOK_ID);
+    new PaymentCapturedHandler(d.asRepo, d.asNotifier, d.refunds).handle(DB, capturedPayload, WEBHOOK_ID);
 
   it("marks paid, records the webhook ID, sends the paid emails and answers 200", async () => {
     const d = deps(makeOrder());
@@ -165,6 +167,105 @@ describe("PaymentCapturedHandler", () => {
       expect.stringContaining("DB update failed"),
       { razorpayOrderId: "order_1" },
     );
+  });
+});
+
+describe("PaymentCapturedHandler: late payments", () => {
+  const run = (d: ReturnType<typeof deps>) =>
+    new PaymentCapturedHandler(d.asRepo, d.asNotifier, d.refunds).handle(DB, capturedPayload, WEBHOOK_ID);
+
+  it.each(["cancelled", "expired"] as const)(
+    "refunds a payment that lands on a %s order, records the webhook and answers 200",
+    async (status) => {
+      const d = deps(makeOrder({ status }));
+      const res = await run(d);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: "refund_started" });
+      expect(d.repo.updateToPaid).not.toHaveBeenCalled();
+      expect(d.refunds.start).toHaveBeenCalledWith(
+        DB,
+        expect.objectContaining({ status }),
+        {
+          fromStatuses: ["cancelled", "expired"],
+          requestedBy: "system",
+          reason: `Late payment on a ${status} order`,
+          paymentId: "pay_1",
+          amountPaise: 100,
+          currency: "INR",
+        },
+        "webhook",
+      );
+      expect(webhookEvent(d)).toEqual([
+        expect.objectContaining({
+          event: "webhook.received",
+          metadata: expect.objectContaining({ webhook_event_id: WEBHOOK_ID }),
+        }),
+      ]);
+      expect(d.notifier.notifyPaymentVerified).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 500 so Razorpay retries when the refund claim failed", async () => {
+    const d = deps(makeOrder({ status: "cancelled" }));
+    d.refunds.start.mockResolvedValueOnce({ kind: "claim_failed", error: { message: "db down" } });
+
+    const res = await run(d);
+
+    expect(res.status).toBe(500);
+    expect(webhookEvent(d)).toEqual([]);
+  });
+
+  it("answers 200 when another request already claimed the refund", async () => {
+    const d = deps(makeOrder({ status: "cancelled" }));
+    d.refunds.start.mockResolvedValueOnce({ kind: "already_claimed" });
+
+    const res = await run(d);
+
+    expect(await res.json()).toEqual({ status: "refund_in_progress" });
+  });
+
+  it("answers 200 when Razorpay refused the refund, since the owner was told to do it by hand", async () => {
+    const d = deps(makeOrder({ status: "expired" }));
+    d.refunds.start.mockResolvedValueOnce({ kind: "refund_call_failed", refund: {}, failureReason: "x" });
+
+    const res = await run(d);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "refund_needs_owner" });
+  });
+
+  it("refunds when the order was cancelled between reading it and marking it paid", async () => {
+    const d = deps(makeOrder());
+    d.repo.updateToPaid.mockResolvedValueOnce({ data: null, error: { code: "PGRST116" } });
+    d.repo.findByRazorpayOrderId
+      .mockResolvedValueOnce(makeOrder())
+      .mockResolvedValueOnce(makeOrder({ status: "cancelled" }));
+
+    const res = await run(d);
+
+    expect(await res.json()).toEqual({ status: "refund_started" });
+    expect(d.refunds.start).toHaveBeenCalledTimes(1);
+    expect(d.notifier.notifyOrderError).not.toHaveBeenCalled();
+  });
+
+  it.each(["refunding", "refunded"] as const)("only records a retry for a %s order", async (status) => {
+    const d = deps(makeOrder({ status }));
+    const res = await run(d);
+
+    expect(await res.json()).toEqual({ status: "refund_in_progress" });
+    expect(d.refunds.start).not.toHaveBeenCalled();
+    expect(d.notifier.notifyAlreadyPaid).not.toHaveBeenCalled();
+    expect(webhookEvent(d)).toHaveLength(1);
+  });
+
+  it.each(["printing", "shipped", "delivered"] as const)("treats a %s order as already paid", async (status) => {
+    const d = deps(makeOrder({ status }));
+    const res = await run(d);
+
+    expect(await res.json()).toEqual({ status: "already_paid" });
+    expect(d.repo.updateToPaid).not.toHaveBeenCalled();
+    expect(d.notifier.notifyAlreadyPaid).toHaveBeenCalledTimes(1);
   });
 });
 

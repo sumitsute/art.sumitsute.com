@@ -11,6 +11,9 @@ export interface WebhookPayload {
       entity?: {
         id?: string;
         order_id?: string;
+        /** Captured amount, in paise. */
+        amount?: number;
+        currency?: string;
         error_code?: string | null;
         error_description?: string | null;
       };

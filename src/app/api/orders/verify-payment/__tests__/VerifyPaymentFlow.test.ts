@@ -118,3 +118,45 @@ describe("VerifyPaymentFlow: the order history", () => {
     expect(t.notifier.notifyEventWriteFailed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("VerifyPaymentFlow: a payment on a closed order", () => {
+  it.each(["cancelled", "expired", "refunding", "refunded"] as const)(
+    "tells the buyer a payment on a %s order will be refunded, without touching the order",
+    async (status) => {
+      const t = setup(makeOrder({ status }));
+
+      const { status: http, body } = await t.run();
+
+      expect(http).toBe(409);
+      expect(body).toMatchObject({ success: false, outcome: "refunding" });
+      expect(t.repo.updateToPaid).not.toHaveBeenCalled();
+      expect(t.notifier.notifyPaymentVerified).not.toHaveBeenCalled();
+      expect(t.events()).toEqual([
+        expect.objectContaining({ db: ADMIN, event: "payment.late_verify" }),
+      ]);
+    },
+  );
+
+  it("tells the buyer it will be refunded when the order closed just before marking it paid", async () => {
+    const t = setup();
+    t.repo.updateToPaid.mockResolvedValueOnce({ data: null, error: { code: "PGRST116" } });
+    t.repo.findById
+      .mockResolvedValueOnce({ data: makeOrder(), error: null })
+      .mockResolvedValueOnce({ data: makeOrder({ status: "expired" }), error: null });
+
+    const { status, body } = await t.run();
+
+    expect(status).toBe(409);
+    expect(body.outcome).toBe("refunding");
+  });
+
+  it("treats an order that is already printing as already paid", async () => {
+    const t = setup(makeOrder({ status: "printing" }));
+
+    const { status, body } = await t.run();
+
+    expect(status).toBe(200);
+    expect(body.message).toBe("already_paid");
+    expect(t.repo.updateToPaid).not.toHaveBeenCalled();
+  });
+});

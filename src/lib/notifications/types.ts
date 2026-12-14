@@ -93,6 +93,7 @@ export type OrderNotificationStatus =
   | "webhook_received"
   | "already_paid"
   | "order_cancelled"
+  | "refund_started"
   | "error";
 
 /** The order fields shown in an order notification. */
@@ -110,6 +111,8 @@ export type OrderNotificationPayload = {
   /** Absent when the event could not be matched to an order (e.g. an unknown Razorpay order id). */
   order?: OrderNotificationSummary;
   errorMessage?: string;
+  /** A plain detail line, e.g. why a refund started. */
+  note?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
 };

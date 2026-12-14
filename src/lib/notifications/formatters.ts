@@ -165,6 +165,7 @@ export function formatOrderNotification(payload: OrderNotificationPayload): stri
     webhook_received: "📡",
     already_paid: "🔄",
     order_cancelled: "🚫",
+    refund_started: "💸",
     error: "❌",
   };
   const emoji = emojiMap[payload.status];
@@ -185,6 +186,9 @@ export function formatOrderNotification(payload: OrderNotificationPayload): stri
   }
   if (payload.razorpayPaymentId) {
     lines.push(`💳 Payment: <code>${escapeHtml(payload.razorpayPaymentId)}</code>`);
+  }
+  if (payload.note) {
+    lines.push(`📝 ${escapeHtml(payload.note)}`);
   }
   if (payload.errorMessage) {
     lines.push(`⚠️ ${escapeHtml(payload.errorMessage)}`);

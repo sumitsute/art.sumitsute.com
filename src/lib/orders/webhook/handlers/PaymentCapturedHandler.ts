@@ -5,12 +5,28 @@ import type { IOrderNotifier } from "@/lib/orders/contracts/IOrderNotifier";
 import type { WebhookEventHandler, WebhookPayload } from "../WebhookEventHandlerRegistry";
 import { recordOrderEvent } from "../../record-order-event";
 import type { InsertEventInput, OrderRow } from "../../types";
+import {
+  isLatePaymentStatus,
+  isPaidStatus,
+  isRefundStatus,
+  LATE_PAYMENT_STATUSES,
+} from "../../order-status";
+import type { RefundService } from "../../refunds/RefundService";
 import { eventWriteFailed, WEBHOOK_SOURCE } from "./event-write-failed";
+
+/** The captured payment, as the webhook reports it. */
+interface CapturedPayment {
+  paymentId: string;
+  razorpayOrderId: string;
+  amountPaise?: number;
+  currency?: string;
+}
 
 export class PaymentCapturedHandler implements WebhookEventHandler {
   constructor(
     private orderRepo: IOrderRepository,
     private orderNotifier: IOrderNotifier,
+    private refunds: Pick<RefundService, "start">,
   ) {}
 
   async handle(
@@ -18,12 +34,19 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
     parsed: WebhookPayload,
     webhookEventId: string,
   ): Promise<NextResponse> {
-    const paymentId = parsed.payload?.payment?.entity?.id;
-    const razorpayOrderId = parsed.payload?.payment?.entity?.order_id;
+    const entity = parsed.payload?.payment?.entity;
+    const paymentId = entity?.id;
+    const razorpayOrderId = entity?.order_id;
 
     if (typeof paymentId !== "string" || typeof razorpayOrderId !== "string") {
       return NextResponse.json({ status: "ignored" }, { status: 200 });
     }
+    const payment: CapturedPayment = {
+      paymentId,
+      razorpayOrderId,
+      amountPaise: typeof entity?.amount === "number" ? entity.amount : undefined,
+      currency: typeof entity?.currency === "string" ? entity.currency : undefined,
+    };
 
     const order = await this.orderRepo.findByRazorpayOrderId(supabase, razorpayOrderId);
 
@@ -35,7 +58,13 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
       return NextResponse.json({ status: "order_not_found" }, { status: 200 });
     }
 
-    if (order.status === "paid") {
+    if (isLatePaymentStatus(order.status)) {
+      return this.latePayment(supabase, order, payment, webhookEventId);
+    }
+    if (isRefundStatus(order.status)) {
+      return this.refundUnderway(supabase, order, webhookEventId, paymentId);
+    }
+    if (isPaidStatus(order.status)) {
       return this.alreadyPaid(supabase, order, webhookEventId, paymentId, razorpayOrderId);
     }
 
@@ -48,6 +77,11 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
       });
 
     if (updateError) {
+      // The order may have been cancelled or expired since it was read.
+      const current = await this.orderRepo.findByRazorpayOrderId(supabase, razorpayOrderId);
+      if (current && isLatePaymentStatus(current.status)) {
+        return this.latePayment(supabase, current, payment, webhookEventId);
+      }
       console.error(
         "[webhook] DB update failed:",
         updateError,
@@ -85,6 +119,58 @@ export class PaymentCapturedHandler implements WebhookEventHandler {
 
     if (!recorded) return eventWriteFailed();
     return NextResponse.json({ status: "marked_paid" }, { status: 200 });
+  }
+
+  /**
+   * A payment landed on a cancelled or expired order: refund it. Only the
+   * request that claims the order calls Razorpay; a retry finds it claimed.
+   * Answers 500 only if nothing was claimed, so a retry can try again.
+   */
+  private async latePayment(
+    supabase: SupabaseClient,
+    order: OrderRow,
+    payment: CapturedPayment,
+    webhookEventId: string,
+  ): Promise<NextResponse> {
+    const outcome = await this.refunds.start(
+      supabase,
+      order,
+      {
+        fromStatuses: LATE_PAYMENT_STATUSES,
+        requestedBy: "system",
+        reason: `Late payment on a ${order.status} order`,
+        paymentId: payment.paymentId,
+        amountPaise: payment.amountPaise ?? order.amount_paise,
+        currency: payment.currency ?? order.currency,
+      },
+      WEBHOOK_SOURCE,
+    );
+
+    if (outcome.kind === "claim_failed") {
+      return NextResponse.json({ error: "Refund claim failed" }, { status: 500 });
+    }
+    if (!(await this.record(supabase, order.id, webhookEventId, payment.paymentId))) {
+      return eventWriteFailed();
+    }
+    const status = {
+      started: "refund_started",
+      already_claimed: "refund_in_progress",
+      refund_call_failed: "refund_needs_owner",
+    }[outcome.kind];
+    return NextResponse.json({ status }, { status: 200 });
+  }
+
+  /** A retry or duplicate for an order already being refunded: record it only. */
+  private async refundUnderway(
+    supabase: SupabaseClient,
+    order: OrderRow,
+    webhookEventId: string,
+    paymentId: string,
+  ): Promise<NextResponse> {
+    if (!(await this.record(supabase, order.id, webhookEventId, paymentId))) {
+      return eventWriteFailed();
+    }
+    return NextResponse.json({ status: "refund_in_progress" }, { status: 200 });
   }
 
   /**

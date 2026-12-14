@@ -6,7 +6,7 @@ import type { OrderRow } from "./types";
 
 type OrderNotificationDetails = Pick<
   OrderNotificationPayload,
-  "errorMessage" | "razorpayOrderId" | "razorpayPaymentId"
+  "errorMessage" | "note" | "razorpayOrderId" | "razorpayPaymentId"
 >;
 
 /**

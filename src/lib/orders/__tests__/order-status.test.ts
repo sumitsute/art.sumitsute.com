@@ -6,6 +6,9 @@ import {
   ORDER_TRANSITIONS,
   canTransition,
   isOrderStatus,
+  LATE_PAYMENT_STATUSES,
+  PAID_STATUSES,
+  REFUND_STATUSES,
 } from "../order-status";
 
 const MIGRATION_008 = readFileSync(
@@ -96,5 +99,18 @@ describe("migration 008 matches the code", () => {
     expect(MIGRATION_008).toContain("interval '30 minutes'");
     expect(MIGRATION_008).toContain("'order.expired'");
     expect(MIGRATION_008).not.toMatch(/cron\.schedule\s*\(/);
+  });
+});
+
+describe("status groups", () => {
+  it("put every status in exactly one group: pending, late payment, paid or refund", () => {
+    const groups = [["pending"], LATE_PAYMENT_STATUSES, PAID_STATUSES, REFUND_STATUSES].flat();
+    expect([...groups].sort()).toEqual([...ORDER_STATUSES].sort());
+  });
+
+  it("only refund a late payment along an arrow of the state map", () => {
+    for (const status of LATE_PAYMENT_STATUSES) {
+      expect(canTransition(status, "refunding")).toBe(true);
+    }
   });
 });

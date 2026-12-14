@@ -1,4 +1,5 @@
 import type { InsertEventInput, OrderRow } from "./types";
+import type { RefundRow } from "./refunds/types";
 import type { IOrderNotifier, OrderErrorIds } from "./contracts/IOrderNotifier";
 import type { TelegramNotifier, OrderNotificationPayload } from "@/lib/notifications/types";
 import type { RunInBackground } from "@/lib/background/after-response";
@@ -33,6 +34,24 @@ export class OrderNotifierImpl implements IOrderNotifier {
 
   notifyAlreadyPaid(order: OrderRow, razorpayOrderId: string): void {
     this.telegram(toOrderNotificationPayload(order, "already_paid", { razorpayOrderId }));
+  }
+
+  notifyRefundStarted(order: OrderRow, refund: RefundRow, razorpayRefundId: string): void {
+    this.telegram(
+      toOrderNotificationPayload(order, "refund_started", {
+        note: `${refund.reason} · refund ${razorpayRefundId} · ₹${(refund.amount_paise / 100).toFixed(2)}`,
+        razorpayPaymentId: refund.razorpay_payment_id ?? undefined,
+      }),
+    );
+  }
+
+  notifyRefundFailed(order: OrderRow, refund: RefundRow, failureReason: string): void {
+    this.telegram(
+      toOrderNotificationPayload(order, "error", {
+        errorMessage: `Refund failed (${refund.reason}): ${failureReason}. Refund it by hand in the Razorpay dashboard.`,
+        razorpayPaymentId: refund.razorpay_payment_id ?? undefined,
+      }),
+    );
   }
 
   notifyOrderError(order: OrderRow, errorMessage: string, ids: OrderErrorIds = {}): void {
