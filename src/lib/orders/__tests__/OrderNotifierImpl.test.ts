@@ -62,7 +62,42 @@ describe("OrderNotifierImpl", () => {
       "notifyRefundFailed",
       (n: OrderNotifierImpl) =>
         n.notifyRefundFailed(makeOrder(), { reason: "Late payment", razorpay_payment_id: "pay_9" } as never, "refused"),
-      { status: "error", errorMessage: "Refund failed (Late payment): refused. Refund it by hand in the Razorpay dashboard." },
+      { status: "error", errorMessage: "Refund failed (Late payment): refused. Check Razorpay for an existing refund on pay_9 before refunding by hand." },
+    ],
+    [
+      "notifyRefundProcessed",
+      (n: OrderNotifierImpl) =>
+        n.notifyRefundProcessed(
+          makeOrder(),
+          { reason: "Late payment", razorpay_payment_id: "pay_9" } as never,
+          {
+            id: "rfnd_9",
+            payment_id: "pay_9",
+            status: "processed",
+            amount_paise: 100,
+            speed_processed: "normal",
+            acquirer_data: { arn: "7483" },
+          } as never,
+        ),
+      {
+        status: "refund_processed",
+        note: "Late payment · rfnd_9 · ₹1.00 · processed · speed normal · arn 7483",
+        razorpayPaymentId: "pay_9",
+      },
+    ],
+    [
+      "notifyRefundNeedsCheck",
+      (n: OrderNotifierImpl) =>
+        n.notifyRefundNeedsCheck(
+          makeOrder(),
+          { id: "rfnd_9", payment_id: "pay_9", status: "processed", amount_paise: 50, acquirer_data: {} } as never,
+          "Refund not started by this site",
+        ),
+      {
+        status: "refund_needs_check",
+        note: "Refund not started by this site · rfnd_9 · ₹0.50 · processed",
+        razorpayPaymentId: "pay_9",
+      },
     ],
     ["notifyWebhookError", (n: OrderNotifierImpl) => n.notifyWebhookError("boom", "order_9"), { status: "error", errorMessage: "boom", razorpayOrderId: "order_9" }],
     [

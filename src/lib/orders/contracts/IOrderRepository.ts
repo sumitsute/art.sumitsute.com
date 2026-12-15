@@ -62,4 +62,9 @@ export interface IOrderRepository {
     supabase: SupabaseClient,
     orderId: string,
   ): Promise<{ data: OrderRow | null; error: unknown }>;
+  /** refunding → refunded; `data` is null when the order was no longer refunding. */
+  updateToRefunded(
+    supabase: SupabaseClient,
+    orderId: string,
+  ): Promise<{ data: OrderRow | null; error: unknown }>;
 }

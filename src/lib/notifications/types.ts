@@ -94,6 +94,8 @@ export type OrderNotificationStatus =
   | "already_paid"
   | "order_cancelled"
   | "refund_started"
+  | "refund_processed"
+  | "refund_needs_check"
   | "error";
 
 /** The order fields shown in an order notification. */

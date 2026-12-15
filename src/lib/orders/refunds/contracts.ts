@@ -25,4 +25,42 @@ export interface IRefundRepository {
     refundId: string,
     failureReason: string,
   ): Promise<{ error: unknown }>;
+
+  findById(
+    supabase: SupabaseClient,
+    refundId: string,
+  ): Promise<{ data: RefundRow | null; error: unknown }>;
+
+  findByRazorpayRefundId(
+    supabase: SupabaseClient,
+    razorpayRefundId: string,
+  ): Promise<{ data: RefundRow | null; error: unknown }>;
+
+  /** The payment's newest live refund (requested, approved, processing or processed), if any. */
+  findLiveByPaymentId(
+    supabase: SupabaseClient,
+    razorpayPaymentId: string,
+  ): Promise<{ data: RefundRow | null; error: unknown }>;
+
+  /**
+   * `refund.processed`: approved or processing → processed, with
+   * `processed_at` and Razorpay's refund id. `data` is null when the row was
+   * no longer approved or processing (another delivery got there first).
+   */
+  markProcessed(
+    supabase: SupabaseClient,
+    refundId: string,
+    razorpayRefundId: string,
+  ): Promise<{ data: RefundRow | null; error: unknown }>;
+
+  /**
+   * `refund.failed`: approved or processing → failed, with the reason and
+   * Razorpay's refund id. `data` is null as for `markProcessed`.
+   */
+  markFailedByRazorpay(
+    supabase: SupabaseClient,
+    refundId: string,
+    razorpayRefundId: string,
+    failureReason: string,
+  ): Promise<{ data: RefundRow | null; error: unknown }>;
 }

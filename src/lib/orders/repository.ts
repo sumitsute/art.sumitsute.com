@@ -249,4 +249,24 @@ export const OrderRepository = {
     if (error) return { data: null, error };
     return { data: data as OrderRow, error: null };
   },
+
+  /**
+   * `refund.processed`: refunding → refunded. `data` is null when the order
+   * was no longer refunding.
+   */
+  async updateToRefunded(
+    supabase: SupabaseClient,
+    orderId: string,
+  ): Promise<{ data: OrderRow | null; error: unknown }> {
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ status: "refunded" })
+      .eq("id", orderId)
+      .eq("status", "refunding")
+      .select("*")
+      .maybeSingle();
+
+    if (error) return { data: null, error };
+    return { data: (data as OrderRow | null) ?? null, error: null };
+  },
 };

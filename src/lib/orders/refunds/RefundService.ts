@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IOrderRepository } from "../contracts/IOrderRepository";
 import type { IOrderNotifier } from "../contracts/IOrderNotifier";
-import type { PaymentGateway } from "../payment-gateway";
+import { RazorpayApiError, type PaymentGateway } from "../payment-gateway";
 import type { OrderRow } from "../types";
 import { recordOrderEvent } from "../record-order-event";
+import { describeError } from "../describe-error";
 import type { IRefundRepository } from "./contracts";
 import type { RefundRow, StartRefundInput } from "./types";
 
@@ -89,6 +90,7 @@ export class RefundService {
         refund_id: refund.id,
         razorpay_refund_id: result.id,
         razorpay_status: result.status,
+        razorpay_refund: result.refund,
       });
       this.deps.orderNotifier.notifyRefundStarted(order, refund, result.id);
       return { kind: "started", refund, razorpayRefundId: result.id };
@@ -102,6 +104,7 @@ export class RefundService {
       await this.record(supabase, source, order.id, "refund.call_failed", {
         refund_id: refund.id,
         failure_reason: failureReason,
+        ...(err instanceof RazorpayApiError && { razorpay_error: err.details }),
       });
       this.deps.orderNotifier.notifyRefundFailed(order, refund, failureReason);
       return { kind: "refund_call_failed", refund, failureReason };
@@ -126,11 +129,4 @@ export class RefundService {
       { source, alert: this.deps.orderNotifier },
     );
   }
-}
-
-/** Supabase errors are plain objects with a message, not Error instances. */
-function describeError(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  const message = (error as { message?: unknown } | null)?.message;
-  return typeof message === "string" ? message : String(error);
 }

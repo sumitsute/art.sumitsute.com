@@ -28,7 +28,12 @@ export async function POST(request: Request) {
       handlerRegistry: container.resolve(WEBHOOK_EVENT_HANDLER_REGISTRY),
     });
 
-    return await flow.execute(rawBody, signature, supabase);
+    return await flow.execute(
+      rawBody,
+      signature,
+      supabase,
+      request.headers.get("x-razorpay-event-id"),
+    );
   } catch (error: unknown) {
     console.error("[webhook] Unexpected error:", error);
     container

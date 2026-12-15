@@ -166,6 +166,8 @@ export function formatOrderNotification(payload: OrderNotificationPayload): stri
     already_paid: "🔄",
     order_cancelled: "🚫",
     refund_started: "💸",
+    refund_processed: "✅",
+    refund_needs_check: "🔎",
     error: "❌",
   };
   const emoji = emojiMap[payload.status];

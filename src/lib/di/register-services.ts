@@ -19,6 +19,7 @@ import { WebhookEventHandlerRegistry } from "@/lib/orders/webhook/WebhookEventHa
 import { PaymentCapturedHandler } from "@/lib/orders/webhook/handlers/PaymentCapturedHandler";
 import { PaymentFailedHandler } from "@/lib/orders/webhook/handlers/PaymentFailedHandler";
 import { OrderPaidHandler } from "@/lib/orders/webhook/handlers/OrderPaidHandler";
+import { RefundSettledHandler } from "@/lib/orders/webhook/handlers/RefundSettledHandler";
 import { RefundRepository } from "@/lib/orders/refunds/RefundRepository";
 import { RefundService } from "@/lib/orders/refunds/RefundService";
 
@@ -54,5 +55,10 @@ export function registerServices(container: Container): void {
     new PaymentFailedHandler(orderRepository, orderNotifier),
   );
   webhookHandlers.register("order.paid", new OrderPaidHandler(orderRepository, orderNotifier));
+  // Both act on the refund's own status; refund.created and
+  // refund.speed_changed are ignored.
+  const refundSettled = new RefundSettledHandler(orderRepository, RefundRepository, orderNotifier);
+  webhookHandlers.register("refund.processed", refundSettled);
+  webhookHandlers.register("refund.failed", refundSettled);
   container.register(WEBHOOK_EVENT_HANDLER_REGISTRY, webhookHandlers);
 }

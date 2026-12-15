@@ -5,7 +5,7 @@ import { RefundRepository } from "../RefundRepository";
 function fakeSupabase(result: { data: unknown; error: unknown }) {
   const calls: Array<[string, ...unknown[]]> = [];
   const chain: Record<string, unknown> = {};
-  for (const method of ["from", "update", "eq"]) {
+  for (const method of ["from", "select", "update", "eq", "in", "order", "limit", "maybeSingle"]) {
     chain[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return chain;
@@ -72,5 +72,66 @@ describe("RefundRepository.markSubmitted and markFailed", () => {
 
     expect(calls).toContainEqual(["update", { status: "failed", failure_reason: "refused" }]);
     expect(calls).toContainEqual(["eq", "status", "approved"]);
+  });
+});
+
+describe("RefundRepository lookups for the refund webhooks", () => {
+  it("finds a row by our id", async () => {
+    const { client, calls } = fakeSupabase({ data: { id: "ref-1" }, error: null });
+
+    expect(await RefundRepository.findById(client, "ref-1")).toEqual({ data: { id: "ref-1" }, error: null });
+    expect(calls).toContainEqual(["eq", "id", "ref-1"]);
+  });
+
+  it("finds a row by Razorpay's refund id", async () => {
+    const { client, calls } = fakeSupabase({ data: null, error: null });
+
+    expect(await RefundRepository.findByRazorpayRefundId(client, "rfnd_1")).toEqual({ data: null, error: null });
+    expect(calls).toContainEqual(["eq", "razorpay_refund_id", "rfnd_1"]);
+  });
+
+  it("finds the payment's newest live refund only", async () => {
+    const { client, calls } = fakeSupabase({ data: { id: "ref-1" }, error: null });
+
+    await RefundRepository.findLiveByPaymentId(client, "pay_1");
+
+    expect(calls).toContainEqual(["eq", "razorpay_payment_id", "pay_1"]);
+    expect(calls).toContainEqual(["in", "status", ["requested", "approved", "processing", "processed"]]);
+    expect(calls).toContainEqual(["order", "created_at", { ascending: false }]);
+    expect(calls).toContainEqual(["limit", 1]);
+  });
+
+  it("returns the error when a lookup fails", async () => {
+    const { client } = fakeSupabase({ data: null, error: { message: "down" } });
+    expect(await RefundRepository.findById(client, "ref-1")).toEqual({ data: null, error: { message: "down" } });
+  });
+});
+
+describe("RefundRepository.markProcessed and markFailedByRazorpay", () => {
+  it("moves only an approved or processing row to processed, with the time and Razorpay's id", async () => {
+    const { client, calls } = fakeSupabase({ data: { id: "ref-1", status: "processed" }, error: null });
+
+    const result = await RefundRepository.markProcessed(client, "ref-1", "rfnd_1");
+
+    expect(result.data).toEqual({ id: "ref-1", status: "processed" });
+    expect(calls).toContainEqual([
+      "update",
+      { status: "processed", processed_at: expect.any(String), razorpay_refund_id: "rfnd_1" },
+    ]);
+    expect(calls).toContainEqual(["eq", "id", "ref-1"]);
+    expect(calls).toContainEqual(["in", "status", ["approved", "processing"]]);
+  });
+
+  it("moves only an approved or processing row to failed, with the reason and Razorpay's id", async () => {
+    const { client, calls } = fakeSupabase({ data: null, error: null });
+
+    const result = await RefundRepository.markFailedByRazorpay(client, "ref-1", "rfnd_1", "failed at bank");
+
+    expect(result).toEqual({ data: null, error: null });
+    expect(calls).toContainEqual([
+      "update",
+      { status: "failed", failure_reason: "failed at bank", razorpay_refund_id: "rfnd_1" },
+    ]);
+    expect(calls).toContainEqual(["in", "status", ["approved", "processing"]]);
   });
 });

@@ -29,6 +29,17 @@ export interface RefundRow {
   updated_at: string;
 }
 
+/** Refunds that are still under way or done; at most one per order (migration 010). */
+export const LIVE_REFUND_STATUSES: readonly RefundStatus[] = [
+  "requested",
+  "approved",
+  "processing",
+  "processed",
+];
+
+/** Refund rows that a `refund.processed` or `refund.failed` webhook can settle. */
+export const SETTLEABLE_REFUND_STATUSES: readonly RefundStatus[] = ["approved", "processing"];
+
 export interface StartRefundInput {
   orderId: string;
   /** The order moves to `refunding` only if it is in one of these. */

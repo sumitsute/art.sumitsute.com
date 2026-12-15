@@ -1,5 +1,6 @@
 import type { InsertEventInput, OrderRow } from "../types";
 import type { RefundRow } from "../refunds/types";
+import type { RefundSnapshot } from "../refunds/razorpay-refund";
 
 /**
  * Emails and Telegram messages about orders. Every method only schedules the
@@ -15,8 +16,19 @@ export interface IOrderNotifier {
   notifyAlreadyPaid(order: OrderRow, razorpayOrderId: string): void;
   /** Razorpay accepted a refund for this order. */
   notifyRefundStarted(order: OrderRow, refund: RefundRow, razorpayRefundId: string): void;
-  /** The refund call failed: the owner has to refund it by hand. */
+  /**
+   * The refund failed: the owner refunds by hand, after checking Razorpay for
+   * a refund that went through anyway (e.g. a call that timed out).
+   */
   notifyRefundFailed(order: OrderRow, refund: RefundRow, failureReason: string): void;
+  /** `refund.processed`: the money is back with the buyer; the order is refunded. */
+  notifyRefundProcessed(order: OrderRow, refund: RefundRow, razorpayRefund: RefundSnapshot): void;
+  /**
+   * A refund the owner should look at: one this site didn't start (e.g. made
+   * in Razorpay's dashboard), or one where Razorpay and our records disagree.
+   * `note` says what happened and what changed.
+   */
+  notifyRefundNeedsCheck(order: OrderRow, razorpayRefund: RefundSnapshot, note: string): void;
   /** Something went wrong with a known order, e.g. a failed payment. */
   notifyOrderError(order: OrderRow, errorMessage: string, ids?: OrderErrorIds): void;
   /** Something went wrong that isn't tied to a known order. */

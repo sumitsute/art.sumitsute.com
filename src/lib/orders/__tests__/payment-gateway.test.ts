@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { RazorpayGateway } from "../payment-gateway";
+import { RazorpayApiError, RazorpayGateway } from "../payment-gateway";
 
 /** A gateway whose Razorpay SDK refund call is replaced by `refund`. */
 function gatewayWith(refund: ReturnType<typeof vi.fn>) {
@@ -13,10 +13,14 @@ function gatewayWith(refund: ReturnType<typeof vi.fn>) {
 const input = { paymentId: "pay_1", amountPaise: 100, receipt: "ref-1", notes: { order_id: "ord-1" } };
 
 describe("RazorpayGateway.refundPayment", () => {
-  it("asks Razorpay to refund the payment and returns the refund id and status", async () => {
-    const refund = vi.fn().mockResolvedValue({ id: "rfnd_1", status: "processed" });
+  it("asks Razorpay to refund the payment and returns the refund id, status and a copy of the refund", async () => {
+    const refund = vi.fn().mockResolvedValue({ id: "rfnd_1", status: "processed", amount: 100, payment_id: "pay_1" });
 
-    await expect(gatewayWith(refund).refundPayment(input)).resolves.toEqual({ id: "rfnd_1", status: "processed" });
+    await expect(gatewayWith(refund).refundPayment(input)).resolves.toEqual({
+      id: "rfnd_1",
+      status: "processed",
+      refund: expect.objectContaining({ id: "rfnd_1", status: "processed", amount_paise: 100, payment_id: "pay_1" }),
+    });
     expect(refund).toHaveBeenCalledWith("pay_1", { amount: 100, receipt: "ref-1", notes: { order_id: "ord-1" } });
   });
 
@@ -25,6 +29,45 @@ describe("RazorpayGateway.refundPayment", () => {
 
     await expect(gatewayWith(refund).refundPayment(input)).rejects.toThrow(
       "Razorpay refund error: The payment has been fully refunded already",
+    );
+  });
+
+  it("keeps every field of Razorpay's error, with the code in the message", async () => {
+    const refund = vi.fn().mockRejectedValue({
+      statusCode: 400,
+      error: {
+        code: "BAD_REQUEST_ERROR",
+        description: "Refund amount exceeds the captured amount",
+        source: "business",
+        step: "payment_initiation",
+        reason: "input_validation_failed",
+        field: "amount",
+        metadata: {},
+      },
+    });
+
+    const error = await gatewayWith(refund).refundPayment(input).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(RazorpayApiError);
+    expect((error as RazorpayApiError).message).toBe(
+      "Razorpay refund error: BAD_REQUEST_ERROR: Refund amount exceeds the captured amount",
+    );
+    expect((error as RazorpayApiError).details).toEqual({
+      statusCode: 400,
+      code: "BAD_REQUEST_ERROR",
+      description: "Refund amount exceeds the captured amount",
+      source: "business",
+      step: "payment_initiation",
+      reason: "input_validation_failed",
+      field: "amount",
+    });
+  });
+
+  it("shows an error shape it doesn't know as JSON, not [object Object]", async () => {
+    const refund = vi.fn().mockRejectedValue({ statusCode: 502, message: "Bad gateway" });
+
+    await expect(gatewayWith(refund).refundPayment(input)).rejects.toThrow(
+      'Razorpay refund error: {"statusCode":502,"message":"Bad gateway"}',
     );
   });
 

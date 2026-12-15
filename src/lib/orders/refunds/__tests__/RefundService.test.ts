@@ -5,6 +5,7 @@ import type { IRefundRepository } from "../contracts";
 import type { RefundRow } from "../types";
 import type { IOrderNotifier } from "@/lib/orders/contracts/IOrderNotifier";
 import { makeOrder } from "@/lib/orders/__tests__/order-fixtures";
+import { RazorpayApiError } from "@/lib/orders/payment-gateway";
 
 const DB = {} as SupabaseClient;
 
@@ -45,7 +46,9 @@ function setup() {
     markFailed: vi.fn().mockResolvedValue({ error: null }),
   };
   const orderRepo = { insertEvent: vi.fn().mockResolvedValue({ data: {}, error: null }) };
-  const gateway = { refundPayment: vi.fn().mockResolvedValue({ id: "rfnd_1", status: "pending" }) };
+  const gateway = {
+    refundPayment: vi.fn().mockResolvedValue({ id: "rfnd_1", status: "pending", refund: { id: "rfnd_1", status: "pending" } }),
+  };
   const notifier = {
     notifyRefundStarted: vi.fn(),
     notifyRefundFailed: vi.fn(),
@@ -153,6 +156,30 @@ describe("RefundService.start", () => {
     expect(t.events().map((e) => e.event)).toEqual(["order.refunding", "refund.call_failed"]);
     expect(t.notifier.notifyRefundFailed).toHaveBeenCalledWith(order, expect.objectContaining({ id: "ref-1" }), expect.any(String));
     expect(t.notifier.notifyRefundStarted).not.toHaveBeenCalled();
+  });
+
+  it("stores Razorpay's copy of the refund on the refund.submitted event", async () => {
+    const t = setup();
+
+    await t.service.start(DB, makeOrder({ status: "cancelled" }), request, "webhook");
+
+    expect(t.events().find((e) => e.event === "refund.submitted")?.metadata).toMatchObject({
+      razorpay_refund_id: "rfnd_1",
+      razorpay_refund: { id: "rfnd_1", status: "pending" },
+    });
+  });
+
+  it("stores Razorpay's error fields on the refund.call_failed event", async () => {
+    const t = setup();
+    const details = { statusCode: 400, code: "BAD_REQUEST_ERROR", description: "Payment too old", step: "refund" };
+    t.gateway.refundPayment.mockRejectedValueOnce(new RazorpayApiError("Razorpay refund error", details));
+
+    await t.service.start(DB, makeOrder({ status: "expired" }), request, "webhook");
+
+    expect(t.events().find((e) => e.event === "refund.call_failed")?.metadata).toMatchObject({
+      failure_reason: "Razorpay refund error: BAD_REQUEST_ERROR: Payment too old",
+      razorpay_error: details,
+    });
   });
 
   it("still refunds, and alerts the owner, when an event write fails", async () => {

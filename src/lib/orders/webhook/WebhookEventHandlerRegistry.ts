@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import type { RazorpayRefundEntity } from "../refunds/razorpay-refund";
 
 export interface WebhookPayload {
+  /** Not in Razorpay's body today; the event id comes in the `x-razorpay-event-id` header. */
   id?: string;
   event: string;
   entity?: string;
@@ -23,6 +25,10 @@ export interface WebhookPayload {
         id?: string;
         razorpay_order_id?: string;
       };
+    };
+    /** In `refund.*` events, next to the refunded `payment`. */
+    refund?: {
+      entity?: RazorpayRefundEntity;
     };
   };
 }

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import Razorpay from "razorpay";
 import { ORDER_AMOUNT_PAISE, ORDER_CURRENCY } from "./constants";
 import type { PaymentVerificationPayload } from "./types";
+import { toRefundSnapshot, type RazorpayRefundEntity, type RefundSnapshot } from "./refunds/razorpay-refund";
 
 export interface CreateOrderResult {
   id: string;
@@ -25,11 +26,39 @@ export interface RefundPaymentInput {
 export interface RefundPaymentResult {
   id: string;
   status: string;
+  /** The refund as Razorpay returned it, for the order's history. */
+  refund: RefundSnapshot | null;
+}
+
+/** The fields of a Razorpay API error (`{ error: { ... } }`) that we keep. */
+export interface RazorpayErrorDetails {
+  statusCode?: number;
+  code?: string;
+  description?: string;
+  source?: string;
+  step?: string;
+  reason?: string;
+  field?: string;
+}
+
+/**
+ * A refused Razorpay call. `details` keeps Razorpay's own error fields, so
+ * callers can store and show them whatever the error is; the message reads
+ * "<prefix>: <code>: <description>".
+ */
+export class RazorpayApiError extends Error {
+  constructor(prefix: string, readonly details: RazorpayErrorDetails) {
+    super(`${prefix}: ${summarizeRazorpayError(details)}`);
+    this.name = "RazorpayApiError";
+  }
 }
 
 export interface PaymentGateway {
   createOrder(receipt: string): Promise<CreateOrderResult>;
-  /** Asks Razorpay to refund a captured payment. Throws if Razorpay refuses. */
+  /**
+   * Asks Razorpay to refund a captured payment. Throws a `RazorpayApiError`
+   * if Razorpay refuses or can't be reached.
+   */
   refundPayment(input: RefundPaymentInput): Promise<RefundPaymentResult>;
   verifyPayment(payload: PaymentVerificationPayload): boolean;
   verifyWebhook(body: string, signature: string): boolean;
@@ -85,9 +114,13 @@ export class RazorpayGateway implements PaymentGateway {
         receipt: input.receipt,
         notes: input.notes,
       });
-      return { id: refund.id, status: String(refund.status) };
+      return {
+        id: refund.id,
+        status: String(refund.status),
+        refund: toRefundSnapshot(refund as unknown as RazorpayRefundEntity),
+      };
     } catch (err: unknown) {
-      throw new Error(`Razorpay refund error: ${describeRazorpayError(err)}`);
+      throw new RazorpayApiError("Razorpay refund error", toRazorpayErrorDetails(err));
     }
   }
 
@@ -111,11 +144,37 @@ export class RazorpayGateway implements PaymentGateway {
   }
 }
 
-/** Razorpay's SDK rejects with `{ error: { description } }`, not an Error. */
-function describeRazorpayError(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  const description = (err as { error?: { description?: unknown } } | null)?.error?.description;
-  return typeof description === "string" ? description : String(err);
+/**
+ * Razorpay's SDK rejects with `{ statusCode, error: { code, description,
+ * source, step, reason, field, metadata } }`, not an Error. Keeps every string
+ * field it finds, so an error we didn't foresee still carries Razorpay's words.
+ * A plain Error (e.g. a network failure) keeps its message as the description.
+ */
+function toRazorpayErrorDetails(err: unknown): RazorpayErrorDetails {
+  if (err instanceof Error) return { description: err.message };
+  const raw = err as { statusCode?: unknown; error?: Record<string, unknown> } | null;
+  const details: RazorpayErrorDetails = {};
+  if (typeof raw?.statusCode === "number") details.statusCode = raw.statusCode;
+  for (const key of ["code", "description", "source", "step", "reason", "field"] as const) {
+    const value = raw?.error?.[key];
+    if (typeof value === "string" && value) details[key] = value;
+  }
+  if (!details.code && !details.description) details.description = stringify(err);
+  return details;
+}
+
+function stringify(value: unknown): string {
+  if (typeof value !== "object" || value === null) return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function summarizeRazorpayError(details: RazorpayErrorDetails): string {
+  const description = details.description ?? "Unknown error";
+  return details.code ? `${details.code}: ${description}` : description;
 }
 
 function safeCompareHex(expected: string, actual: string): boolean {

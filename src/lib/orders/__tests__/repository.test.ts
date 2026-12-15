@@ -116,6 +116,26 @@ describe("OrderRepository.updateToCancelled", () => {
   });
 });
 
+describe("OrderRepository.updateToRefunded", () => {
+  it("only moves a refunding order to refunded", async () => {
+    const { client, calls } = fakeSupabase({ data: { id: "o-1", status: "refunded" }, error: null });
+
+    const result = await OrderRepository.updateToRefunded(client, "o-1");
+
+    expect(result).toEqual({ data: { id: "o-1", status: "refunded" }, error: null });
+    expect(calls).toContainEqual(["update", { status: "refunded" }]);
+    expect(filters(calls)).toEqual(sorted([
+      ["eq", "id", "o-1"],
+      ["eq", "status", "refunding"],
+    ]));
+  });
+
+  it("returns null when the order was no longer refunding", async () => {
+    const { client } = fakeSupabase({ data: null, error: null });
+    expect(await OrderRepository.updateToRefunded(client, "o-1")).toEqual({ data: null, error: null });
+  });
+});
+
 describe("OrderRepository.findEventByMetadataKey", () => {
   it("looks the event up by one metadata key", async () => {
     const { client, calls } = fakeSupabase({ data: { id: "ev-1" }, error: null });

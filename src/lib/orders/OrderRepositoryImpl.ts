@@ -86,4 +86,11 @@ export class OrderRepositoryImpl implements IOrderRepository {
   ): Promise<{ data: OrderRow | null; error: unknown }> {
     return OrderRepository.updateToCancelled(supabase, orderId);
   }
+
+  async updateToRefunded(
+    supabase: SupabaseClient,
+    orderId: string,
+  ): Promise<{ data: OrderRow | null; error: unknown }> {
+    return OrderRepository.updateToRefunded(supabase, orderId);
+  }
 }

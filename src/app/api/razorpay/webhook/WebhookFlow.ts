@@ -15,7 +15,16 @@ interface WebhookFlowDeps {
 export class WebhookFlow {
   constructor(private deps: WebhookFlowDeps) {}
 
-  async execute(rawBody: string, signature: string, supabase: SupabaseClient): Promise<NextResponse> {
+  /**
+   * `eventIdHeader` is Razorpay's `x-razorpay-event-id`, unique per event and
+   * the same on every retry: the duplicate check's key when present.
+   */
+  async execute(
+    rawBody: string,
+    signature: string,
+    supabase: SupabaseClient,
+    eventIdHeader: string | null = null,
+  ): Promise<NextResponse> {
     if (!this.deps.paymentGateway.verifyWebhook(rawBody, signature)) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
@@ -32,7 +41,7 @@ export class WebhookFlow {
       return NextResponse.json({ status: "ignored" }, { status: 200 });
     }
 
-    const webhookEventId = extractWebhookEventId(parsed);
+    const webhookEventId = extractWebhookEventId(parsed, eventIdHeader);
 
     const existing = await this.deps.orderRepo.findEventByMetadataKey(
       supabase,
@@ -48,7 +57,13 @@ export class WebhookFlow {
   }
 }
 
-function extractWebhookEventId(parsed: WebhookPayload): string {
+/**
+ * Razorpay's event id header first. Without it, a key built from the event,
+ * the Razorpay order and the event time, which a retry repeats too.
+ */
+export function extractWebhookEventId(parsed: WebhookPayload, eventIdHeader: string | null): string {
+  const header = eventIdHeader?.trim();
+  if (header) return header;
   if (parsed.id) return parsed.id;
   const razorpayOrderId =
     parsed.payload?.payment?.entity?.order_id ||
