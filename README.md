@@ -1,7 +1,7 @@
 # A Digital Art Showcase by Sumit Sute
 #### Photography, Politics, and Digital Expression
 
-[![Static Badge](https://img.shields.io/badge/🔗-Live-blue?style=flat-square&)](https://www.sumitsute.com/) [![Static Badge](https://img.shields.io/badge/</>-Repo-blue?style=flat-square)](https://github.com/sutesumit/art.sumitsute.com)
+[![Static Badge](https://img.shields.io/badge/🔗-Live-blue?style=flat-square&)](https://www.sumitsute.com/) [![Static Badge](https://img.shields.io/badge/</>-Repo-blue?style=flat-square)](https://github.com/sumitsute/art.sumitsute.com)
 
 
 ## About the Project
@@ -62,7 +62,7 @@ To set up the project locally:
 
 1. **Clone the repository**:
 ```
-git clone https://github.com/sutesumit/art.sumitsute.com.git
+git clone https://github.com/sumitsute/art.sumitsute.com.git
 
 cd art.sumitsute.com
 ```
