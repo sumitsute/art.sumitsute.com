@@ -10,8 +10,6 @@ const nextConfig = {
         },
       ],
   },
-  // Remove webpack config for Turbopack
-  transpilePackages: ['jquery', 'turn.js'],
 };
 
 export default nextConfig;
