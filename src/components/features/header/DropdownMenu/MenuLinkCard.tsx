@@ -24,6 +24,8 @@ const MenuLinkCard: React.FC<MenuLinkCardProps> = ({
         className='relative flex-shrink-0'
         onMouseEnter={()=>setHoveredCard(object.id)}
         onMouseLeave={()=>setHoveredCard(null)}
+        onFocus={()=>setHoveredCard(object.id)}
+        onBlur={()=>setHoveredCard(null)}
     >
     <Link   
         href={object.href}
