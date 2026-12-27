@@ -75,7 +75,13 @@ it("keeps each person's token when two sign-ins overlap", async () => {
     );
 
   const asha = signIn("asha");
-  await ashaWaiting;
+  // If Asha's sign-in ends early, fail now with its status instead of timing out.
+  const firstEvent = await Promise.race([
+    ashaWaiting.then(() => "waiting for profile"),
+    asha.then((response) => response.status),
+  ]);
+  expect(firstEvent).toBe("waiting for profile");
+
   const raviResponse = await signIn("ravi");
   releaseAsha();
   const ashaResponse = await asha;

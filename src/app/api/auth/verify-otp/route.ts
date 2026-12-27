@@ -117,10 +117,14 @@ export async function POST(request: Request){
         let displayNameToUse = profile?.display_name || defaultDisplayName;
 
         if (isNewUser) {
-            await supabase.from('profiles').insert({
+            const { error: profileError } = await supabase.from('profiles').insert({
                 id: user.id,
                 display_name: defaultDisplayName
             });
+            // The code is already used, so let them in. The next sign-in tries again.
+            if (profileError) {
+                console.error('[verify-otp] Profile insert error:', profileError)
+            }
         }
 
         const userData = {
