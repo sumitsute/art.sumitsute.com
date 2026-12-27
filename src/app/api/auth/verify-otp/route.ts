@@ -1,6 +1,6 @@
 import { AuthManager } from "@/lib/auth/auth-manager"
 import { AuthValidator } from "@/lib/auth/auth-validator"
-import { supabase } from "@/lib/supabase"
+import { createSignInSupabase } from "@/lib/supabase"
 import { NextResponse } from "next/server"
 import { telegramNotifier } from "@/lib/notifications/telegram-notifier"
 import { extractRequestContext } from "@/lib/notifications/helpers"
@@ -67,6 +67,7 @@ export async function POST(request: Request){
             }
         }
         
+        const supabase = createSignInSupabase()
         const { data: { user, session }, error } = await supabase.auth.verifyOtp(payLoad)
 
         if(error){
@@ -116,10 +117,14 @@ export async function POST(request: Request){
         let displayNameToUse = profile?.display_name || defaultDisplayName;
 
         if (isNewUser) {
-            await supabase.from('profiles').insert({
+            const { error: profileError } = await supabase.from('profiles').insert({
                 id: user.id,
                 display_name: defaultDisplayName
             });
+            // The code is already used, so let them in. The next sign-in tries again.
+            if (profileError) {
+                console.error('[verify-otp] Profile insert error:', profileError)
+            }
         }
 
         const userData = {
