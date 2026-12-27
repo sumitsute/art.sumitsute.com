@@ -1,5 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+// Server clients must not save sessions or start background refresh timers.
+const SERVER_AUTH_OPTIONS = { persistSession: false, autoRefreshToken: false };
+
 /**
  * Creates a per-request Supabase client that propagates the user's JWT.
  * This allows Row Level Security (RLS) to function correctly in server-side API routes.
@@ -10,6 +13,7 @@ export async function getServerSupabase(accessToken?: string) {
 
     if (accessToken) {
         return createClient(supabaseUrl, supabaseKey, {
+            auth: SERVER_AUTH_OPTIONS,
             global: {
                 headers: {
                     Authorization: `Bearer ${accessToken}`,
@@ -18,7 +22,19 @@ export async function getServerSupabase(accessToken?: string) {
         });
     }
 
-    return createClient(supabaseUrl, supabaseKey);
+    return createClient(supabaseUrl, supabaseKey, { auth: SERVER_AUTH_OPTIONS });
+}
+
+/**
+ * Creates a client for one sign-in request. The client remembers the session it
+ * receives, so never share it between requests.
+ */
+export function createSignInSupabase(): SupabaseClient {
+    return createClient(
+        process.env.SUPABASE_URL || "",
+        process.env.SUPABASE_ANON_KEY || "",
+        { auth: SERVER_AUTH_OPTIONS },
+    );
 }
 
 let authVerifierClient: SupabaseClient | null = null;
@@ -28,7 +44,7 @@ export function getAuthVerifierSupabase(): SupabaseClient {
         authVerifierClient = createClient(
             process.env.SUPABASE_URL || "",
             process.env.SUPABASE_ANON_KEY || "",
-            { auth: { persistSession: false, autoRefreshToken: false } },
+            { auth: SERVER_AUTH_OPTIONS },
         );
     }
     return authVerifierClient;

@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { getServerSupabase } from "@/lib/supabase";
 import type { VisitRepository, VisitRequestPayload } from "./types";
 
 interface UpsertResult {
@@ -13,6 +13,7 @@ interface UpsertResult {
 export function createSupabaseVisitRepository(): VisitRepository {
   return {
     async upsertVisitorState(payload: VisitRequestPayload) {
+      const supabase = await getServerSupabase();
       const { data, error } = await supabase.rpc("upsert_visit_state", {
         target_ip: payload.ip,
       }).single() as { data: UpsertResult | null; error: null };
@@ -37,6 +38,7 @@ export function createSupabaseVisitRepository(): VisitRepository {
     },
 
     async countUniqueVisitors() {
+      const supabase = await getServerSupabase();
       const { data, error } = await supabase.rpc("count_unique_visitors");
 
       if (error) {

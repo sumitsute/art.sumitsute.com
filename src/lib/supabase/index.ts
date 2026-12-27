@@ -1,2 +1,1 @@
-export { supabase } from './client'
-export { getServerSupabase } from './server'
+export { createSignInSupabase, getServerSupabase } from './server'

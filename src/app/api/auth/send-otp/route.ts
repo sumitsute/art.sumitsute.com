@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { supabase } from "@/lib/supabase"
+import { createSignInSupabase } from "@/lib/supabase"
 import { AuthValidator } from "@/lib/auth/auth-validator"
 
 export async function POST(request: Request) {
@@ -50,6 +50,7 @@ export async function POST(request: Request) {
             }
         }
 
+        const supabase = createSignInSupabase()
         const { error } = await supabase.auth.signInWithOtp(payLoad)
 
         if (error){
